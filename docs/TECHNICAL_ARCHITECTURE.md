@@ -55,7 +55,7 @@ Begin as a modular backend, not premature microservices. Split deployables only 
 - `GET /v1/devices`, `GET /v1/devices/{deviceID}`, `DELETE /v1/devices/{deviceID}` — OIDC-authenticated, account-scoped device management.
 - `POST /v1/device/heartbeat` — authenticated with a device credential, separate from human OIDC sessions.
 
-Owner sharing routes: `POST /v1/devices/{deviceID}/grants`, `GET /v1/devices/{deviceID}/grants`, and `DELETE /v1/devices/{deviceID}/grants/{grantID}`. Grants bind one recipient account to one gateway and an explicit non-empty subset of `sms`, `voice`, and `data`; optional expiry and immediate owner revocation are supported. Capability checks are exposed in the persistence layer for enforcement by later companion operations.
+Owner sharing routes: `POST /v1/devices/{deviceID}/grants`, `GET /v1/devices/{deviceID}/grants`, and `DELETE /v1/device-grants/{grantID}`. Each grant binds one recipient account to one gateway and exactly one of `sms`, `voice`, or `data`; owners can issue separate grants for multiple capabilities and revoke each independently. Capability checks are exposed in the persistence layer; companion-operation enforcement is a later release gate.
 
 These are the initial control-plane routes, not a production-ready public service: rate limiting, abuse monitoring, companion-operation authorization enforcement, WebSocket presence, deployment TLS and endpoint-level security tests remain release gates.
 

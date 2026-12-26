@@ -244,7 +244,7 @@ func (r *PostgresRepository) CreateGrant(ctx context.Context, ownerAccountID, de
 		return SharingGrant{}, ErrInvalidCapability
 	}
 	var granteeExists bool
-	if err := r.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id = $1)`, granteeAccountID).Scan(&granteeExists); err != nil {
+	if err := r.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id::text = $1)`, granteeAccountID).Scan(&granteeExists); err != nil {
 		return SharingGrant{}, fmt.Errorf("validate grantee account: %w", err)
 	}
 	if !granteeExists {
@@ -254,7 +254,7 @@ func (r *PostgresRepository) CreateGrant(ctx context.Context, ownerAccountID, de
 		`INSERT INTO device_sharing_grants (owner_account_id, device_id, grantee_account_id, capability)
 		 SELECT d.account_id, d.id, $3, $4
 		 FROM devices d
-		 WHERE d.account_id = $1 AND d.id = $2 AND d.revoked_at IS NULL
+		 WHERE d.account_id::text = $1 AND d.id::text = $2 AND d.revoked_at IS NULL
 		 ON CONFLICT DO NOTHING
 		 RETURNING id::text, device_id::text, owner_account_id::text, grantee_account_id::text, capability, created_at, revoked_at`,
 		ownerAccountID, deviceID, granteeAccountID, string(capability)))
@@ -266,7 +266,7 @@ func (r *PostgresRepository) CreateGrant(ctx context.Context, ownerAccountID, de
 	}
 	var deviceExists bool
 	if err := r.pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM devices WHERE account_id = $1 AND id = $2 AND revoked_at IS NULL)`,
+		`SELECT EXISTS (SELECT 1 FROM devices WHERE account_id::text = $1 AND id::text = $2 AND revoked_at IS NULL)`,
 		ownerAccountID, deviceID).Scan(&deviceExists); err != nil {
 		return SharingGrant{}, fmt.Errorf("check grant device: %w", err)
 	}
@@ -280,7 +280,7 @@ func (r *PostgresRepository) ListGrants(ctx context.Context, ownerAccountID, dev
 	rows, err := r.pool.Query(ctx,
 		`SELECT id::text, device_id::text, owner_account_id::text, grantee_account_id::text, capability, created_at, revoked_at
 		 FROM device_sharing_grants
-		 WHERE owner_account_id = $1 AND device_id = $2
+		 WHERE owner_account_id::text = $1 AND device_id::text = $2
 		 ORDER BY created_at DESC, id`,
 		strings.TrimSpace(ownerAccountID), strings.TrimSpace(deviceID))
 	if err != nil {
@@ -305,7 +305,7 @@ func (r *PostgresRepository) RevokeGrant(ctx context.Context, ownerAccountID, gr
 	tag, err := r.pool.Exec(ctx,
 		`UPDATE device_sharing_grants
 		 SET revoked_at = COALESCE(revoked_at, now())
-		 WHERE owner_account_id = $1 AND id = $2`,
+		 WHERE owner_account_id::text = $1 AND id::text = $2`,
 		strings.TrimSpace(ownerAccountID), strings.TrimSpace(grantID))
 	if err != nil {
 		return fmt.Errorf("revoke sharing grant: %w", err)
@@ -326,7 +326,7 @@ func (r *PostgresRepository) HasCapability(ctx context.Context, accountID, devic
 			SELECT 1
 			FROM device_sharing_grants g
 			JOIN devices d ON d.id = g.device_id AND d.account_id = g.owner_account_id
-			WHERE g.grantee_account_id = $1 AND g.device_id = $2
+			WHERE g.grantee_account_id::text = $1 AND g.device_id::text = $2
 			  AND g.capability = $3 AND g.revoked_at IS NULL AND d.revoked_at IS NULL
 		)`,
 		strings.TrimSpace(accountID), strings.TrimSpace(deviceID), string(capability)).Scan(&allowed)

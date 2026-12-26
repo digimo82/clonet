@@ -16,10 +16,10 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Decide open registration with automatic first-login account provisioning; invitations are not required.
 - [x] Define PostgreSQL schema for accounts, external identity links, devices and enrollment records.
 - [x] Implement PostgreSQL device repository: hashed enrollment tokens and credentials, transactional single-use enrollment, authentication, rotation, owner-scoped lookup and revocation.
-- [x] Add PostgreSQL integration tests for replay, expiry, concurrent enrollment, credential rotation and cross-account denial.
+- [x] Add PostgreSQL integration tests for replay, expiry, concurrent enrollment, credential rotation, cross-account denial and capability-grant isolation/revocation.
 - [x] Run PostgreSQL integration tests in CI using a disposable PostgreSQL service.
 - [x] Wire the PostgreSQL device repository into authenticated owner enrollment and device-management HTTP routes.
-- [x] Implement owner-authorized gateway sharing grants with per-capability scope (SMS, voice, data), expiry and revocation at the persistence/API layer.
+- [x] Implement owner-authorized gateway sharing grants with one explicit capability per grant (SMS, voice or data) and owner-controlled revocation at the persistence/API layer.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.
 - [x] Add separate device-credential middleware for gateway heartbeat; remaining device routes stay owner/OIDC-scoped.
 - [ ] Add authenticated outbound WebSocket presence and capability reporting (HTTP heartbeat is implemented as an interim health endpoint).
