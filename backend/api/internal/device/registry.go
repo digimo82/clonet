@@ -26,11 +26,11 @@ const (
 )
 
 type Device struct {
-	ID          string    `json:"id"`
-	AccountID   string    `json:"account_id"`
+	ID         string    `json:"id"`
+	AccountID  string    `json:"account_id"`
 	Name        string    `json:"name"`
 	CreatedAt   time.Time `json:"created_at"`
-	LastSeenAt  time.Time `json:"last_seen_at,omitempty"`
+	LastSeenAt time.Time `json:"last_seen_at,omitempty"`
 	RevokedAt   time.Time `json:"revoked_at,omitempty"`
 }
 
