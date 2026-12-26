@@ -201,7 +201,6 @@ func digestBytes(value string) []byte {
 	return sum[:]
 }
 
-
 func (r *PostgresRepository) List(ctx context.Context, accountID string) ([]Device, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT id::text, account_id::text, name, created_at, last_seen_at, revoked_at
@@ -219,8 +218,12 @@ func (r *PostgresRepository) List(ctx context.Context, accountID string) ([]Devi
 		if err := rows.Scan(&item.ID, &item.AccountID, &item.Name, &item.CreatedAt, &lastSeen, &revoked); err != nil {
 			return nil, fmt.Errorf("scan device: %w", err)
 		}
-		if lastSeen != nil { item.LastSeenAt = *lastSeen }
-		if revoked != nil { item.RevokedAt = *revoked }
+		if lastSeen != nil {
+			item.LastSeenAt = *lastSeen
+		}
+		if revoked != nil {
+			item.RevokedAt = *revoked
+		}
 		devices = append(devices, item)
 	}
 	if err := rows.Err(); err != nil {
