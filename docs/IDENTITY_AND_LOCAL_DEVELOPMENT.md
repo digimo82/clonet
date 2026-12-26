@@ -2,9 +2,9 @@
 
 ## User authentication
 
-CLONET uses OpenID Connect (OIDC) Authorization Code Flow with PKCE for iOS and Android companion clients. Keycloak is the reference self-hosted identity provider; the backend should depend on the OIDC protocol, not Keycloak-specific endpoints or admin APIs.
+CLONET uses OpenID Connect (OIDC) Authorization Code Flow with PKCE for iOS and Android companion clients. Keycloak is the reference self-hosted identity provider; the backend depends on the OIDC protocol, not Keycloak-specific endpoints or admin APIs.
 
-The API accepts access tokens only. It validates the configured issuer, API audience, signature and time claims through OIDC discovery/JWKS. It maps the immutable `(iss, sub)` pair to an internal CLONET account UUID. Email is never used as the account key.
+The API accepts bearer access tokens only. The OIDC verifier discovers the configured issuer and validates token signature, issuer, time claims and the configured API audience. ID tokens are not API bearer credentials. The verified immutable `(iss, sub)` pair is mapped to an internal CLONET account UUID. Email is never used as the account key.
 
 ## Separate trust domains
 
@@ -15,9 +15,9 @@ The API accepts access tokens only. It validates the configured issuer, API audi
 
 ## PostgreSQL
 
-The initial schema is in `backend/api/migrations`. It creates account identity links, accounts, devices and short-lived enrollment records. The enrollment token and device credential are represented only by SHA-256 digests.
+The initial schema is in `backend/api/migrations`. It creates account identity links, accounts, devices and short-lived enrollment records. Enrollment tokens and device credentials are represented only by SHA-256 digests.
 
-The migration is a schema artifact, not evidence that the API is already using PostgreSQL. The next backend step is a pgx-backed repository with transactionally consumed enrollment tokens and integration tests against a real PostgreSQL service.
+The API now contains an OIDC verifier, fail-closed HTTP middleware and a PostgreSQL account-identity resolver. These components are not yet wired into public routes or startup configuration. The resolver serializes first-login account creation for the same (issuer, subject) identity.
 
 ## Local identity provider
 
@@ -31,4 +31,4 @@ Production must use managed secrets, TLS, hardened Keycloak configuration, durab
 
 ## Current implementation status
 
-OIDC validation, account provisioning, PostgreSQL repository integration and HTTP authorization middleware are not yet implemented. Enrollment remains intentionally unavailable through public API routes until those controls are complete.
+OIDC token verification and account mapping components are implemented and unit-tested, but are not yet wired into the HTTP server. PostgreSQL device repository integration, migration execution, authorization policies and authenticated WebSocket presence are still outstanding. Enrollment remains unavailable through public API routes until those controls are complete.

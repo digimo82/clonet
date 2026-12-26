@@ -15,9 +15,10 @@ All notable project changes are documented here. This project is in its foundati
 - ADR 0001 documenting enrollment security decisions and the in-memory persistence boundary.
 - ADR 0002 selecting OIDC (Keycloak as self-hosted reference provider) and PostgreSQL as the durable account/device source of truth.
 - Initial PostgreSQL schema migration for accounts, OIDC identity links, devices and single-use enrollment records.
-- Identity and local-development integration contract.
+- OIDC access-token verifier, fail-closed bearer middleware and PostgreSQL external-identity-to-account resolver with unit tests.
 
 ### Notes
 - Device registry is currently in-memory and is not production durable.
-- The PostgreSQL migration is a schema baseline; the API does not yet use it.
-- OIDC token validation, account provisioning, PostgreSQL repository integration, authenticated WebSocket presence, SMS, voice, data tunnelling and eSIM provisioning are not implemented yet.
+- PostgreSQL schema and account resolver exist, but device enrollment is not yet backed by PostgreSQL and migrations are not automatically applied.
+- OIDC middleware is tested but is not yet wired into public API routes or startup configuration.
+- Authenticated WebSocket presence, SMS, voice, data tunnelling and eSIM provisioning are not implemented yet.
