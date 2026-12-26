@@ -20,6 +20,12 @@ CLONET lets an authorized person access selected capabilities of a cellular line
 4. Share access with named users using per-line permissions and immediate revocation.
 5. Manage multiple independent cellular lines from one interface.
 
+## Account registration and authorization
+
+Account creation is open to anyone who completes the configured OIDC sign-in flow. The first successful sign-in provisions a CLONET account automatically; invitations are not required.
+
+Registration grants access only to the new user's own account. It does not grant access to any gateway, SIM/eSIM line, message, call or network tunnel. Gateway enrollment requires an authenticated, single-use enrollment flow, and access to a gateway or line shared by another person requires an explicit owner-authorized grant. Grants are scoped by user, gateway, line and capability, and can be revoked.
+
 ## Capability model
 Capabilities are advertised at runtime and depend on gateway, OS, modem, carrier, region and policy.
 

@@ -3,6 +3,11 @@
 **Status:** engineering requirements; not a completed security audit.
 
 ## Identity and authorization
+- Open account registration through verified OIDC sign-in; do not treat registration as device or line authorization.
+- First-login account provisioning must be unique per immutable (issuer, subject) identity.
+- New accounts receive no implicit access to existing gateways or lines.
+- Sharing requires an explicit owner-authorized, capability-scoped grant with revocation.
+- Add sign-up/login rate limits, abuse monitoring and recovery protections before public launch.
 - Unique cryptographic identity per gateway; no fleet-wide shared secret.
 - Enrollment is time-limited, single-use and account-bound.
 - Device credentials are rotatable and immediately revocable.

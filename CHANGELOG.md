@@ -5,6 +5,7 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
+- Confirmed open account registration: verified first OIDC login provisions a CLONET account; gateway and line access remain separately owner-authorized and capability-scoped.
 - Initial product specification and MVP scope.
 - Proposed technical architecture and service boundaries.
 - Phased implementation roadmap and security baseline.

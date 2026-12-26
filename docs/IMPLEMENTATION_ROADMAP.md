@@ -13,6 +13,9 @@ Dates are estimates; exit criteria matter more than calendar promises.
 ## Phase 1 — Identity, durable devices and presence
 - [x] Testable device enrollment domain core (in-memory development implementation).
 - [x] Select OIDC Authorization Code + PKCE; Keycloak is the self-hosted reference provider.
+- [x] Decide open registration with automatic first-login account provisioning; invitations are not required.
+- [ ] Implement owner-authorized gateway/line sharing grants with per-capability scope and revocation.
+- [ ] Add registration/login rate limits and abuse monitoring before public launch.
 - [x] Define PostgreSQL schema for accounts, external identity links, devices and enrollment records.
 - [ ] Implement OIDC access-token verification with strict issuer and API audience validation.
 - [ ] Implement account identity mapping by immutable (issuer, subject).

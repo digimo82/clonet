@@ -6,6 +6,12 @@ CLONET uses OpenID Connect (OIDC) Authorization Code Flow with PKCE for iOS and 
 
 The API accepts bearer access tokens only. The OIDC verifier discovers the configured issuer and validates token signature, issuer, time claims and the configured API audience. ID tokens are not API bearer credentials. The verified immutable `(iss, sub)` pair is mapped to an internal CLONET account UUID. Email is never used as the account key.
 
+## Account registration policy
+
+Registration is open: the first successful OIDC login automatically provisions an account linked to the immutable (issuer, subject) identity. Invitations are not required. Email is not an account key.
+
+A newly created account has no access to another user's gateways or lines. Gateway enrollment is a separate authenticated ownership flow. Sharing requires an explicit grant from the gateway/line owner, scoped to the recipient and permitted capabilities, with revocation support. Open registration must be paired with rate limiting, abuse monitoring and account-recovery protections before public production launch.
+
 ## Separate trust domains
 
 - Human users authenticate through OIDC.
