@@ -174,7 +174,7 @@ func (r *PostgresRepository) HasCapability(ctx context.Context, granteeAccountID
 		 WHERE g.device_id = $1 AND g.grantee_account_id = $2
 		   AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
 		   AND c.capability = $3
-		)]`, deviceID, granteeAccountID, string(clean[0]).Scan(&allowed)
+		)`, deviceID, granteeAccountID, string(clean[0])).Scan(&allowed)
 	if err != nil {
 		return false, fmt.Errorf("check device capability: %w", err)
 	}
