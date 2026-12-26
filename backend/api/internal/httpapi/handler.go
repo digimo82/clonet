@@ -35,39 +35,48 @@ type Handler struct {
 type response struct {
 	Status string `json:"status"`
 }
+
 type metadata struct {
-	Name string `json:"name"`
+	Name       string `json:"name"`
 	APIVersion string `json:"api_version"`
 }
+
 type currentUser struct {
 	AccountID string `json:"account_id"`
 }
+
 type enrollmentRequest struct {
 	TTLSeconds int `json:"ttl_seconds,omitempty"`
 }
+
 type enrollmentResponse struct {
-	Token string `json:"token"`
+	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
+
 type consumeEnrollmentRequest struct {
 	Token string `json:"token"`
-	Name string `json:"name"`
+	Name  string `json:"name"`
 }
+
 type enrolledDeviceResponse struct {
-	ID string `json:"id"`
-	Name string `json:"name"`
-	CreatedAt time.Time `json:"created_at"`
-	Credential string `json:"credential"`
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	CreatedAt  time.Time `json:"created_at"`
+	Credential string    `json:"credential"`
 }
+
 type deviceHeartbeatResponse struct {
-	ID string `json:"id"`
-	Name string `json:"name"`
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
 	LastSeenAt time.Time `json:"last_seen_at"`
 }
+
 type createGrantRequest struct {
 	GranteeAccountID string `json:"grantee_account_id"`
-	Capability string `json:"capability"`
+	Capability       string `json:"capability"`
 }
+
 type deviceContextKey struct{}
 
 func NewHandler(logger *slog.Logger) http.Handler {
@@ -89,11 +98,13 @@ func newHandler(logger *slog.Logger, verifier identity.TokenVerifier, accounts i
 	h := &Handler{logger: logger, mux: http.NewServeMux(), devices: devices}
 	h.mux.HandleFunc("GET /healthz", h.health)
 	h.mux.HandleFunc("GET /v1/meta", h.meta)
+
 	me := http.Handler(http.HandlerFunc(h.me))
 	if verifier != nil && accounts != nil {
 		me = identity.Middleware(verifier, accounts, me)
 	}
 	h.mux.Handle("GET /v1/me", me)
+
 	if devices != nil && verifier != nil && accounts != nil {
 		owner := func(pattern string, handler http.HandlerFunc) {
 			h.mux.Handle(pattern, identity.Middleware(verifier, accounts, handler))
@@ -116,12 +127,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mux.ServeHTTP(w, r)
 	h.logger.Info("http request", "method", r.Method, "path", r.URL.Path, "duration_ms", time.Since(started).Milliseconds())
 }
+
 func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, response{Status: "ok"})
 }
+
 func (h *Handler) meta(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, metadata{Name: "CLONET API", APIVersion: "v1"})
 }
+
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	principal, ok := identity.PrincipalFromContext(r.Context())
 	if !ok {
@@ -130,6 +144,7 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, currentUser{AccountID: principal.AccountID})
 }
+
 func (h *Handler) issueEnrollment(w http.ResponseWriter, r *http.Request) {
 	principal, ok := identity.PrincipalFromContext(r.Context())
 	if !ok {
@@ -160,6 +175,7 @@ func (h *Handler) issueEnrollment(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusCreated, enrollmentResponse{Token: token, ExpiresAt: expiresAt})
 }
+
 func (h *Handler) consumeEnrollment(w http.ResponseWriter, r *http.Request) {
 	var req consumeEnrollmentRequest
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -181,8 +197,11 @@ func (h *Handler) consumeEnrollment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusCreated, enrolledDeviceResponse{ID: registered.ID, Name: registered.Name, CreatedAt: registered.CreatedAt, Credential: credential})
+	writeJSON(w, http.StatusCreated, enrolledDeviceResponse{
+		ID: registered.ID, Name: registered.Name, CreatedAt: registered.CreatedAt, Credential: credential,
+	})
 }
+
 func (h *Handler) listDevices(w http.ResponseWriter, r *http.Request) {
 	principal, _ := identity.PrincipalFromContext(r.Context())
 	items, err := h.devices.List(r.Context(), principal.AccountID)
@@ -193,6 +212,7 @@ func (h *Handler) listDevices(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"devices": items})
 }
+
 func (h *Handler) getDevice(w http.ResponseWriter, r *http.Request) {
 	principal, _ := identity.PrincipalFromContext(r.Context())
 	item, err := h.devices.Get(r.Context(), principal.AccountID, r.PathValue("deviceID"))
@@ -207,6 +227,7 @@ func (h *Handler) getDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, item)
 }
+
 func (h *Handler) revokeDevice(w http.ResponseWriter, r *http.Request) {
 	principal, _ := identity.PrincipalFromContext(r.Context())
 	err := h.devices.Revoke(r.Context(), principal.AccountID, r.PathValue("deviceID"))
@@ -221,6 +242,7 @@ func (h *Handler) revokeDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
 func (h *Handler) createGrant(w http.ResponseWriter, r *http.Request) {
 	principal, _ := identity.PrincipalFromContext(r.Context())
 	var req createGrantRequest
@@ -245,6 +267,7 @@ func (h *Handler) createGrant(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusCreated, grant)
 }
+
 func (h *Handler) listGrants(w http.ResponseWriter, r *http.Request) {
 	principal, _ := identity.PrincipalFromContext(r.Context())
 	deviceID := r.PathValue("deviceID")
@@ -264,6 +287,7 @@ func (h *Handler) listGrants(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"grants": grants})
 }
+
 func (h *Handler) revokeGrant(w http.ResponseWriter, r *http.Request) {
 	principal, _ := identity.PrincipalFromContext(r.Context())
 	err := h.devices.RevokeGrant(r.Context(), principal.AccountID, r.PathValue("grantID"))
@@ -278,6 +302,7 @@ func (h *Handler) revokeGrant(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
 func (h *Handler) deviceHeartbeat(w http.ResponseWriter, r *http.Request) {
 	item, ok := r.Context().Value(deviceContextKey{}).(device.Device)
 	if !ok {
@@ -286,6 +311,7 @@ func (h *Handler) deviceHeartbeat(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, deviceHeartbeatResponse{ID: item.ID, Name: item.Name, LastSeenAt: item.LastSeenAt})
 }
+
 func deviceMiddleware(repo deviceRepository, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := strings.TrimSpace(r.Header.Get("Authorization"))
@@ -306,6 +332,7 @@ func deviceMiddleware(repo deviceRepository, next http.Handler) http.Handler {
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), deviceContextKey{}, item)))
 	})
 }
+
 func decodeJSON(w http.ResponseWriter, r *http.Request, target any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 	decoder := json.NewDecoder(r.Body)
@@ -318,6 +345,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, target any) error {
 	}
 	return nil
 }
+
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
