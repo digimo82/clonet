@@ -214,11 +214,14 @@ func (r *PostgresRepository) List(ctx context.Context, accountID string) ([]Devi
 
 	devices := make([]Device, 0)
 	for rows.Next() {
-		device, err := scanDevice(rows)
-		if err != nil {
+		var item Device
+		var lastSeen, revoked *time.Time
+		if err := rows.Scan(&item.ID, &item.AccountID, &item.Name, &item.CreatedAt, &lastSeen, &revoked); err != nil {
 			return nil, fmt.Errorf("scan device: %w", err)
 		}
-		devices = append(devices, device)
+		if lastSeen != nil { item.LastSeenAt = *lastSeen }
+		if revoked != nil { item.RevokedAt = *revoked }
+		devices = append(devices, item)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate devices: %w", err)
