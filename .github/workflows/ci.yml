@@ -68,7 +68,7 @@ jobs:
           cache-dependency-path: backend/api/go.mod
 
       - name: Download Go modules
-        run: go mod download
+        run: go mod download github.com/coreos/go-oidc/v3 github.com/jackc/pgx/v5
 
       - name: Capture generated checksums for repository lockfile
         run: cat go.sum
