@@ -200,3 +200,28 @@ func digestBytes(value string) []byte {
 	sum := digest(value)
 	return sum[:]
 }
+
+
+func (r *PostgresRepository) List(ctx context.Context, accountID string) ([]Device, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id::text, account_id::text, name, created_at, last_seen_at, revoked_at
+		 FROM devices WHERE account_id = $1 ORDER BY created_at DESC, id`,
+		strings.TrimSpace(accountID))
+	if err != nil {
+		return nil, fmt.Errorf("list devices: %w", err)
+	}
+	defer rows.Close()
+
+	devices := make([]Device, 0)
+	for rows.Next() {
+		device, err := scanDevice(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan device: %w", err)
+		}
+		devices = append(devices, device)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate devices: %w", err)
+	}
+	return devices, nil
+}
