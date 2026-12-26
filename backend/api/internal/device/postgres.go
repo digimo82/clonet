@@ -232,7 +232,6 @@ func (r *PostgresRepository) List(ctx context.Context, accountID string) ([]Devi
 	return devices, nil
 }
 
-
 func (r *PostgresRepository) CreateGrant(ctx context.Context, ownerAccountID, deviceID, granteeAccountID string, capability Capability) (SharingGrant, error) {
 	ownerAccountID = strings.TrimSpace(ownerAccountID)
 	granteeAccountID = strings.TrimSpace(granteeAccountID)

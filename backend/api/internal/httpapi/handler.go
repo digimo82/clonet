@@ -32,13 +32,19 @@ type Handler struct {
 	devices deviceRepository
 }
 
-type response struct { Status string `json:"status"` }
+type response struct {
+	Status string `json:"status"`
+}
 type metadata struct {
 	Name string `json:"name"`
 	APIVersion string `json:"api_version"`
 }
-type currentUser struct { AccountID string `json:"account_id"` }
-type enrollmentRequest struct { TTLSeconds int `json:"ttl_seconds,omitempty"` }
+type currentUser struct {
+	AccountID string `json:"account_id"`
+}
+type enrollmentRequest struct {
+	TTLSeconds int `json:"ttl_seconds,omitempty"`
+}
 type enrollmentResponse struct {
 	Token string `json:"token"`
 	ExpiresAt time.Time `json:"expires_at"`

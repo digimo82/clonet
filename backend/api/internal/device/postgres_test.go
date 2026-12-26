@@ -199,7 +199,6 @@ func TestPostgresConcurrentEnrollmentHasSingleWinner(t *testing.T) {
 
 var _ = pgx.ErrNoRows
 
-
 func TestPostgresCapabilityGrantLifecycleAndIsolation(t *testing.T) {
 	repo, pool, _ := integrationRepository(t)
 	ctx := context.Background()
