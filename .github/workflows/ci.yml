@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "foundation/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-checks:
+    name: Repository sanity checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check required documentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in README.md CHANGELOG.md docs/PRODUCT_SPEC.md docs/TECHNICAL_ARCHITECTURE.md docs/IMPLEMENTATION_ROADMAP.md docs/SECURITY.md; do
+            test -s "$file" || { echo "::error::Missing or empty required file: $file"; exit 1; }
+          done
+
+      - name: Check repository layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in apps/android-gateway apps/android-companion apps/ios-companion apps/admin-dashboard backend hardware protocols infrastructure docs tests; do
+            test -d "$dir" || { echo "::error::Missing directory: $dir"; exit 1; }
+          done
+
+      - name: Check for accidental secret patterns
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -RInE --exclude-dir=.git --exclude='*.md' '(-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9_]{30,})' .; then
+            echo "::error::Potential secret material detected."
+            exit 1
+          fi
+
+      - name: Check whitespace errors
+        run: git diff --check
