@@ -1,6 +1,6 @@
 # CLONET Implementation Roadmap
 
-**Baseline:** 2026-12-26  
+**Baseline:** 2026-12-27  
 Dates are estimates; exit criteria matter more than calendar promises.
 
 ## Phase 0 — Foundation
@@ -8,11 +8,14 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Product, architecture, security and roadmap documents.
 - [x] Repository skeleton and initial CI.
 - [ ] Review and merge foundation PR.
-- [ ] Add protocol schema and architecture decision record conventions.
+- [x] Add architecture decision record conventions and first device-enrollment decision.
 
 ## Phase 1 — Device identity and presence
-Backend health/API skeleton; PostgreSQL account/device/enrollment model; single-use enrollment; device-bound credentials and rotation; revocation; authenticated outbound WebSocket; heartbeat and capability reporting; reconnect behavior.
-**Exit gates:** replay protection, cross-account isolation, revoked-device rejection and zero secrets in logs.
+- [x] Implement testable domain core for single-use enrollment, device credentials, rotation and account-scoped revocation (in-memory development implementation).
+- [ ] Add authenticated account sessions and authorization boundary.
+- [ ] Persist accounts, devices, enrollment tokens and credential digests in PostgreSQL with transactional enrollment.
+- [ ] Add authenticated outbound WebSocket presence, heartbeat and capability reporting.
+**Exit gates:** replay protection, cross-account isolation, revoked-device rejection and zero secrets in logs; persistence and multi-instance behavior must be verified before production.
 
 ## Phase 2 — SMS vertical slice
 Select and document Android/device/carrier matrix; validate platform roles and permissions; inbound/outbound SMS prototype; event IDs, idempotency, bounded retries and delivery states; privacy-safe delivery to authorized companion.
