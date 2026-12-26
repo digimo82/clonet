@@ -2,13 +2,16 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/digimo82/clonet/backend/api/internal/device"
 	"github.com/digimo82/clonet/backend/api/internal/identity"
 )
 
@@ -22,6 +25,106 @@ type testAccounts struct{}
 
 func (testAccounts) ResolveAccount(context.Context, string, string) (string, error) {
 	return "account-123", nil
+}
+
+type testDeviceRepository struct {
+	owner      string
+	item       device.Device
+	grants     []device.SharingGrant
+	token      string
+	credential string
+	revoked    bool
+}
+
+func (r *testDeviceRepository) IssueEnrollment(_ context.Context, accountID string, ttl time.Duration) (string, time.Time, error) {
+	if accountID != r.owner || ttl <= 0 {
+		return "", time.Time{}, device.ErrInvalidInput
+	}
+	r.token = "test-enrollment-token"
+	return r.token, time.Now().Add(ttl), nil
+}
+
+func (r *testDeviceRepository) Enroll(_ context.Context, token, name string) (device.Device, string, error) {
+	if token != r.token || token == "" {
+		return device.Device{}, "", device.ErrInvalidEnrollment
+	}
+	r.credential = "test-gateway-credential"
+	r.item = device.Device{ID: "gateway-1", AccountID: r.owner, Name: name, CreatedAt: time.Now().UTC()}
+	return r.item, r.credential, nil
+}
+
+func (r *testDeviceRepository) Authenticate(_ context.Context, credential string) (device.Device, error) {
+	if credential != r.credential || credential == "" || r.revoked {
+		return device.Device{}, device.ErrInvalidCredential
+	}
+	r.item.LastSeenAt = time.Now().UTC()
+	return r.item, nil
+}
+
+func (r *testDeviceRepository) Get(_ context.Context, accountID, deviceID string) (device.Device, error) {
+	if accountID != r.owner || deviceID != r.item.ID {
+		return device.Device{}, device.ErrNotFound
+	}
+	return r.item, nil
+}
+
+func (r *testDeviceRepository) List(_ context.Context, accountID string) ([]device.Device, error) {
+	if accountID != r.owner || r.item.ID == "" {
+		return []device.Device{}, nil
+	}
+	return []device.Device{r.item}, nil
+}
+
+func (r *testDeviceRepository) Revoke(_ context.Context, accountID, deviceID string) error {
+	if accountID != r.owner || deviceID != r.item.ID {
+		return device.ErrNotFound
+	}
+	r.revoked = true
+	return nil
+}
+
+func (r *testDeviceRepository) CreateGrant(_ context.Context, ownerID, deviceID, granteeID string, capability device.Capability) (device.SharingGrant, error) {
+	if ownerID != r.owner || deviceID != r.item.ID {
+		return device.SharingGrant{}, device.ErrNotFound
+	}
+	if granteeID == "" || granteeID == ownerID {
+		return device.SharingGrant{}, device.ErrInvalidInput
+	}
+	if !capability.Valid() {
+		return device.SharingGrant{}, device.ErrInvalidCapability
+	}
+	for _, existing := range r.grants {
+		if existing.GranteeAccountID == granteeID && existing.Capability == capability && existing.RevokedAt == nil {
+			return device.SharingGrant{}, device.ErrGrantExists
+		}
+	}
+	grant := device.SharingGrant{
+		ID: "grant-1", DeviceID: deviceID, OwnerAccountID: ownerID,
+		GranteeAccountID: granteeID, Capability: capability, CreatedAt: time.Now().UTC(),
+	}
+	r.grants = append(r.grants, grant)
+	return grant, nil
+}
+
+func (r *testDeviceRepository) ListGrants(_ context.Context, ownerID, deviceID string) ([]device.SharingGrant, error) {
+	if ownerID != r.owner || deviceID != r.item.ID {
+		return nil, device.ErrNotFound
+	}
+	return append([]device.SharingGrant(nil), r.grants...), nil
+}
+
+func (r *testDeviceRepository) RevokeGrant(_ context.Context, ownerID, grantID string) error {
+	if ownerID != r.owner {
+		return device.ErrGrantNotFound
+	}
+	for i := range r.grants {
+		if r.grants[i].ID == grantID {
+			now := time.Now().UTC()
+			r.grants[i].RevokedAt = &now
+			return nil
+		}
+	}
+	return device.ErrGrantNotFound
 }
 
 func TestHealthEndpoint(t *testing.T) {
@@ -75,5 +178,58 @@ func TestUnknownRouteIsNotFound(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/not-found", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestOwnerCanCreateListAndRevokeCapabilityGrant(t *testing.T) {
+	repo := &testDeviceRepository{
+		owner: "account-123",
+		item:  device.Device{ID: "gateway-1", AccountID: "account-123", Name: "Gateway"},
+	}
+	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+
+	create := httptest.NewRequest(http.MethodPost, "/v1/devices/gateway-1/grants",
+		strings.NewReader(`{"grantee_account_id":"account-456","capability":"sms"}`))
+	create.Header.Set("Authorization", "Bearer valid-test-token")
+	createRec := httptest.NewRecorder()
+	handler.ServeHTTP(createRec, create)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create grant status = %d, body=%s", createRec.Code, createRec.Body.String())
+	}
+	var grant device.SharingGrant
+	if err := json.Unmarshal(createRec.Body.Bytes(), &grant); err != nil {
+		t.Fatal(err)
+	}
+	if grant.Capability != device.CapabilitySMS || grant.GranteeAccountID != "account-456" {
+		t.Fatalf("unexpected grant response: %+v", grant)
+	}
+
+	list := httptest.NewRequest(http.MethodGet, "/v1/devices/gateway-1/grants", nil)
+	list.Header.Set("Authorization", "Bearer valid-test-token")
+	listRec := httptest.NewRecorder()
+	handler.ServeHTTP(listRec, list)
+	if listRec.Code != http.StatusOK || !strings.Contains(listRec.Body.String(), "grant-1") {
+		t.Fatalf("list grants response = %d %s", listRec.Code, listRec.Body.String())
+	}
+
+	revoke := httptest.NewRequest(http.MethodDelete, "/v1/device-grants/grant-1", nil)
+	revoke.Header.Set("Authorization", "Bearer valid-test-token")
+	revokeRec := httptest.NewRecorder()
+	handler.ServeHTTP(revokeRec, revoke)
+	if revokeRec.Code != http.StatusNoContent {
+		t.Fatalf("revoke grant status = %d, body=%s", revokeRec.Code, revokeRec.Body.String())
+	}
+	if repo.grants[0].RevokedAt == nil {
+		t.Fatal("grant was not marked revoked")
+	}
+}
+
+func TestSharingGrantRoutesRequireOwnerAuthentication(t *testing.T) {
+	repo := &testDeviceRepository{owner: "account-123"}
+	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/devices/gateway-1/grants", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
 	}
 }
