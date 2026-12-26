@@ -231,6 +231,18 @@ func TestPostgresCapabilityGrantLifecycleAndIsolation(t *testing.T) {
 			t.Errorf("HasCapability(%s) = %v, want %v", capability, allowed, capability == CapabilitySMS)
 		}
 	}
+	if _, err := pool.Exec(ctx, `UPDATE accounts SET status = 'suspended' WHERE id = $1`, grantee); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := repo.HasCapability(ctx, grantee, gateway.ID, CapabilitySMS); err != nil || allowed {
+		t.Fatalf("suspended grantee access = (%v, %v), want (false, nil)", allowed, err)
+	}
+	if _, err := repo.CreateGrant(ctx, owner, gateway.ID, grantee, CapabilityVoice); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("grant to suspended account error = %v, want ErrInvalidInput", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE accounts SET status = 'active' WHERE id = $1`, grantee); err != nil {
+		t.Fatal(err)
+	}
 	if allowed, err := repo.HasCapability(ctx, outsider, gateway.ID, CapabilitySMS); err != nil || allowed {
 		t.Fatalf("outsider access = (%v, %v), want (false, nil)", allowed, err)
 	}

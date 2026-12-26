@@ -243,7 +243,7 @@ func (r *PostgresRepository) CreateGrant(ctx context.Context, ownerAccountID, de
 		return SharingGrant{}, ErrInvalidCapability
 	}
 	var granteeExists bool
-	if err := r.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id::text = $1)`, granteeAccountID).Scan(&granteeExists); err != nil {
+	if err := r.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id::text = $1 AND status = 'active')`, granteeAccountID).Scan(&granteeExists); err != nil {
 		return SharingGrant{}, fmt.Errorf("validate grantee account: %w", err)
 	}
 	if !granteeExists {
@@ -335,6 +335,8 @@ func (r *PostgresRepository) HasCapability(ctx context.Context, accountID, devic
 			SELECT 1
 			FROM device_sharing_grants g
 			JOIN devices d ON d.id = g.device_id AND d.account_id = g.owner_account_id
+			JOIN accounts grantee ON grantee.id = g.grantee_account_id AND grantee.status = 'active'
+			JOIN accounts owner ON owner.id = g.owner_account_id AND owner.status = 'active'
 			WHERE g.grantee_account_id::text = $1 AND g.device_id::text = $2
 			  AND g.capability = $3 AND g.revoked_at IS NULL AND d.revoked_at IS NULL
 		)`,
