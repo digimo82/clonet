@@ -288,10 +288,20 @@ func (r *PostgresRepository) ListGrants(ctx context.Context, ownerAccountID, dev
 	defer rows.Close()
 	grants := make([]SharingGrant, 0)
 	for rows.Next() {
-		grant, err := scanGrant(rows)
-		if err != nil {
+		var grant SharingGrant
+		var capability string
+		if err := rows.Scan(
+			&grant.ID,
+			&grant.DeviceID,
+			&grant.OwnerAccountID,
+			&grant.GranteeAccountID,
+			&capability,
+			&grant.CreatedAt,
+			&grant.RevokedAt,
+		); err != nil {
 			return nil, fmt.Errorf("scan sharing grant: %w", err)
 		}
+		grant.Capability = Capability(capability)
 		grants = append(grants, grant)
 	}
 	if err := rows.Err(); err != nil {
