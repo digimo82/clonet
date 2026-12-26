@@ -7,11 +7,11 @@ import (
 )
 
 type Config struct {
-	ListenAddr    string
-	Environment   string
-	DatabaseURL   string
-	OIDCIssuer    string
-	OIDCAudience  string
+	ListenAddr   string
+	Environment  string
+	DatabaseURL  string
+	OIDCIssuer   string
+	OIDCAudience string
 }
 
 func Load() (Config, error) {
@@ -33,7 +33,9 @@ func Load() (Config, error) {
 
 	configured := 0
 	for _, value := range []string{cfg.DatabaseURL, cfg.OIDCIssuer, cfg.OIDCAudience} {
-		if value != "" { configured++ }
+		if value != "" {
+			configured++
+		}
 	}
 	if configured != 0 && configured != 3 {
 		return Config{}, fmt.Errorf("CLONET_DATABASE_URL, CLONET_OIDC_ISSUER and CLONET_OIDC_AUDIENCE must be configured together")
@@ -46,6 +48,8 @@ func Load() (Config, error) {
 
 func valueOrDefault(key, fallback string) string {
 	value, ok := os.LookupEnv(key)
-	if !ok { return fallback }
+	if !ok {
+		return fallback
+	}
 	return strings.TrimSpace(value)
 }

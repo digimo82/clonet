@@ -54,7 +54,9 @@ func main() {
 		handler = httpapi.NewHandler(logger)
 		logger.Warn("user authentication disabled; configure PostgreSQL and OIDC before enabling account routes")
 	}
-	if pool != nil { defer pool.Close() }
+	if pool != nil {
+		defer pool.Close()
+	}
 
 	server := &http.Server{
 		Addr: cfg.ListenAddr, Handler: handler,
@@ -72,5 +74,7 @@ func main() {
 	<-ctx.Done()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil { logger.Error("graceful shutdown failed", "error", err) }
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		logger.Error("graceful shutdown failed", "error", err)
+	}
 }
