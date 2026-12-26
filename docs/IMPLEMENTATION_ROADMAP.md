@@ -8,14 +8,19 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Product, architecture, security and roadmap documents.
 - [x] Repository skeleton and initial CI.
 - [ ] Review and merge foundation PR.
-- [x] Add architecture decision record conventions and first device-enrollment decision.
+- [x] Architecture decision records for enrollment and identity/persistence.
 
-## Phase 1 — Device identity and presence
-- [x] Implement testable domain core for single-use enrollment, device credentials, rotation and account-scoped revocation (in-memory development implementation).
-- [ ] Add authenticated account sessions and authorization boundary.
-- [ ] Persist accounts, devices, enrollment tokens and credential digests in PostgreSQL with transactional enrollment.
+## Phase 1 — Identity, durable devices and presence
+- [x] Testable device enrollment domain core (in-memory development implementation).
+- [x] Select OIDC Authorization Code + PKCE; Keycloak is the self-hosted reference provider.
+- [x] Define PostgreSQL schema for accounts, external identity links, devices and enrollment records.
+- [ ] Implement OIDC access-token verification with strict issuer and API audience validation.
+- [ ] Implement account identity mapping by immutable (issuer, subject).
+- [ ] Implement pgx repository and transactional single-use enrollment.
+- [ ] Add PostgreSQL integration tests for replay, expiry, credential rotation and revocation.
+- [ ] Add authenticated HTTP account/device routes.
 - [ ] Add authenticated outbound WebSocket presence, heartbeat and capability reporting.
-**Exit gates:** replay protection, cross-account isolation, revoked-device rejection and zero secrets in logs; persistence and multi-instance behavior must be verified before production.
+**Exit gates:** no cross-account access; concurrent enrollment has one winner; revoked credentials fail immediately; migrations and backups are tested; no secrets or message bodies in logs.
 
 ## Phase 2 — SMS vertical slice
 Select and document Android/device/carrier matrix; validate platform roles and permissions; inbound/outbound SMS prototype; event IDs, idempotency, bounded retries and delivery states; privacy-safe delivery to authorized companion.
