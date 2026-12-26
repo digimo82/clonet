@@ -5,21 +5,14 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
+- Wire OIDC access-token verification and PostgreSQL account resolution into API startup when database and issuer settings are configured.
+- Add protected GET /v1/me endpoint returning the authenticated internal account UUID.
+- Require complete database/OIDC settings in production; reject partial authentication configuration.
+- Add tests for startup configuration and authenticated current-user route.
 - Confirmed open account registration: verified first OIDC login provisions a CLONET account; gateway and line access remain separately owner-authorized and capability-scoped.
-- Initial product specification and MVP scope.
-- Proposed technical architecture and service boundaries.
-- Phased implementation roadmap and security baseline.
-- Monorepo directory layout and GitHub Actions checks.
-- Initial Go API service with configuration, health/metadata endpoints, graceful shutdown and unit tests.
-- Device registry domain core with hashed single-use enrollment tokens, short expiry, generated device credentials, credential rotation and account-scoped revocation.
-- Unit tests for enrollment replay/expiry, invalid input, credential rotation, cross-account access and concurrent enrollment attempts.
-- ADR 0001 documenting enrollment security decisions and the in-memory persistence boundary.
-- ADR 0002 selecting OIDC (Keycloak as self-hosted reference provider) and PostgreSQL as the durable account/device source of truth.
-- Initial PostgreSQL schema migration for accounts, OIDC identity links, devices and single-use enrollment records.
-- OIDC access-token verifier, fail-closed bearer middleware and PostgreSQL external-identity-to-account resolver with unit tests.
+- Initial product specification, architecture, roadmap, security baseline, Go API skeleton, device identity core and OIDC foundation.
 
 ### Notes
-- Device registry is currently in-memory and is not production durable.
-- PostgreSQL schema and account resolver exist, but device enrollment is not yet backed by PostgreSQL and migrations are not automatically applied.
-- OIDC middleware is tested but is not yet wired into public API routes or startup configuration.
-- Authenticated WebSocket presence, SMS, voice, data tunnelling and eSIM provisioning are not implemented yet.
+- PostgreSQL schema migrations still require explicit application; API startup does not run SQL migrations.
+- Device registry remains in-memory; PostgreSQL device enrollment, authorization grants/policies, rate limiting and authenticated WebSocket presence are not yet implemented.
+- SMS, voice, data tunnelling and eSIM provisioning are not implemented.
