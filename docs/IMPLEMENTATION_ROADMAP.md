@@ -18,11 +18,11 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Implement PostgreSQL device repository: hashed enrollment tokens and credentials, transactional single-use enrollment, authentication, rotation, owner-scoped lookup and revocation.
 - [x] Add PostgreSQL integration tests for replay, expiry, concurrent enrollment, credential rotation and cross-account denial.
 - [x] Run PostgreSQL integration tests in CI using a disposable PostgreSQL service.
-- [ ] Wire device repository into authenticated HTTP enrollment/device routes.
+- [x] Wire the PostgreSQL device repository into authenticated owner enrollment and device-management HTTP routes.
 - [ ] Implement owner-authorized gateway/line sharing grants with per-capability scope and revocation.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.
-- [ ] Add authenticated device credential middleware and route authorization.
-- [ ] Add authenticated outbound WebSocket presence, heartbeat and capability reporting.
+- [x] Add separate device-credential middleware for gateway heartbeat; remaining device routes stay owner/OIDC-scoped.
+- [ ] Add authenticated outbound WebSocket presence and capability reporting (HTTP heartbeat is implemented as an interim health endpoint).
 **Exit gates:** no cross-account access; concurrent enrollment has one winner; revoked credentials fail immediately; migrations and backups are tested; no secrets or message bodies in logs.
 
 ## Phase 2 — SMS vertical slice

@@ -5,6 +5,10 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
+- Add OIDC-protected owner routes to issue single-use gateway enrollment tokens and list, inspect and revoke owned devices.
+- Add public token-consumption endpoint that returns the gateway credential once with `Cache-Control: no-store`.
+- Add separate device-bearer authentication and an authenticated gateway heartbeat endpoint.
+- Wire PostgreSQL device persistence into API startup when the complete database/OIDC configuration is present.
 - Add PostgreSQL-backed gateway device repository with hashed enrollment tokens and credentials.
 - Consume enrollment tokens and create devices in one transaction, preventing replay and concurrent double enrollment.
 - Add persistent device authentication, credential rotation, owner-scoped lookup and revocation.
@@ -18,6 +22,6 @@ All notable project changes are documented here. This project is in its foundati
 
 ### Notes
 - PostgreSQL schema migrations still require explicit application; API startup does not run SQL migrations.
-- The PostgreSQL device repository is implemented and integration-tested, but it is not yet wired to authenticated HTTP enrollment/device routes.
-- Authorization grants/policies, rate limiting and authenticated WebSocket presence are not yet implemented.
+- Enrollment/device HTTP routes are now wired, but endpoint-level tests, request rate limiting and abuse monitoring remain outstanding.
+- Capability-scoped sharing grants, rate limiting/abuse monitoring and authenticated WebSocket presence are not yet implemented.
 - SMS, voice, data tunnelling and eSIM provisioning are not implemented.

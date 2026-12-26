@@ -49,6 +49,14 @@ Begin as a modular backend, not premature microservices. Split deployables only 
 | Data tunnel | WireGuard candidate |
 | Deployment | Containers, managed TLS and secret storage |
 
+## Initial device API surface
+- `POST /v1/devices/enrollments` — OIDC-authenticated owner issues a short-lived single-use enrollment token; plaintext is returned only in the issuance response.
+- `POST /v1/device-enrollments/consume` — gateway consumes the token and receives its device credential once; response is marked `Cache-Control: no-store`.
+- `GET /v1/devices`, `GET /v1/devices/{deviceID}`, `DELETE /v1/devices/{deviceID}` — OIDC-authenticated, account-scoped device management.
+- `POST /v1/device/heartbeat` — authenticated with a device credential, separate from human OIDC sessions.
+
+These are the initial control-plane routes, not a production-ready public service: rate limiting, abuse monitoring, capability grants, WebSocket presence, deployment TLS and endpoint-level security tests remain release gates.
+
 ## Gateway capability contract
 Initial identifiers: `device.presence.v1`, `sms.receive.v1`, `sms.send.v1`, `voice.call.v1`, `data.tunnel.v1`, `sim.inventory.v1`, `esim.lifecycle.v1`.
 
