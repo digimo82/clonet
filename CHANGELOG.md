@@ -24,6 +24,6 @@ All notable project changes are documented here. This project is in its foundati
 
 ### Notes
 - PostgreSQL schema migrations still require explicit application; API startup does not run SQL migrations.
-- Enrollment/device and sharing HTTP routes are wired; dedicated endpoint-level tests, request rate limiting and abuse monitoring remain outstanding.
-- Capability grants are persisted, owner-managed and covered by PostgreSQL isolation/revocation tests. Companion-operation enforcement, endpoint-level grant tests, rate limiting/abuse monitoring and authenticated WebSocket presence remain outstanding.
+- Enrollment/device and sharing HTTP routes are wired; basic HTTP tests cover owner grant creation, listing, revocation and authentication. Broader endpoint security tests, request rate limiting and abuse monitoring remain outstanding.
+- Capability grants are persisted, owner-managed and covered by PostgreSQL isolation/revocation tests plus HTTP route tests. Companion-operation enforcement, rate limiting/abuse monitoring and authenticated WebSocket presence remain outstanding.
 - SMS, voice, data tunnelling and eSIM provisioning are not implemented.
