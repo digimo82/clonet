@@ -18,6 +18,7 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Implement PostgreSQL device repository: hashed enrollment tokens and credentials, transactional single-use enrollment, authentication, rotation, owner-scoped lookup and revocation.
 - [x] Add PostgreSQL integration tests for replay, expiry, concurrent enrollment, credential rotation, cross-account denial and capability-grant isolation/revocation.
 - [x] Run PostgreSQL integration tests in CI using a disposable PostgreSQL service.
+- [x] Add an explicit, idempotent migration CLI with a migration ledger and PostgreSQL advisory lock; keep migration execution out of API startup.
 - [x] Wire the PostgreSQL device repository into authenticated owner enrollment and device-management HTTP routes.
 - [x] Implement owner-authorized gateway sharing grants with one explicit capability per grant (SMS, voice or data) and owner-controlled revocation at the persistence/API layer.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.

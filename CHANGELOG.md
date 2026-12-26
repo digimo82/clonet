@@ -5,6 +5,8 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
+- Add an explicit PostgreSQL migration CLI with ordered up-migrations, transactional application, advisory locking and an idempotent migration ledger.
+- Add PostgreSQL integration coverage for migration ordering and repeat-run idempotency.
 - Add PostgreSQL-backed, owner-authorized gateway sharing grants with independent SMS, voice and data capabilities, listing and revocation.
 - Add owner-only HTTP endpoints to create, list and revoke per-gateway access grants.
 - Add OIDC-protected owner routes to issue single-use gateway enrollment tokens and list, inspect and revoke owned devices.
@@ -23,7 +25,7 @@ All notable project changes are documented here. This project is in its foundati
 - Initial product specification, architecture, roadmap, security baseline, Go API skeleton and device identity core.
 
 ### Notes
-- PostgreSQL schema migrations still require explicit application; API startup does not run SQL migrations.
+- PostgreSQL schema migrations are applied explicitly with `go run ./cmd/migrate`; API startup does not run SQL migrations.
 - Enrollment/device and sharing HTTP routes are wired; basic HTTP tests cover owner grant creation, listing, revocation and authentication. Broader endpoint security tests, request rate limiting and abuse monitoring remain outstanding.
 - Capability grants are persisted, owner-managed and covered by PostgreSQL isolation/revocation tests plus HTTP route tests. Companion-operation enforcement, rate limiting/abuse monitoring and authenticated WebSocket presence remain outstanding.
 - SMS, voice, data tunnelling and eSIM provisioning are not implemented.

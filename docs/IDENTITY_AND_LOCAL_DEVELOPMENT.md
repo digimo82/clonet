@@ -21,14 +21,14 @@ A newly created account has no access to another user's gateways or lines. Gatew
 
 ## PostgreSQL and API wiring
 
-The initial schema is in `backend/api/migrations`. It creates account identity links, accounts, devices and short-lived enrollment records. Enrollment tokens and device credentials are represented only by SHA-256 digests.
+The versioned schema is in `backend/api/migrations`. It creates account identity links, accounts, devices, short-lived enrollment records and owner-controlled per-gateway capability grants. Enrollment tokens and device credentials are represented only by SHA-256 digests.
 
 When all three settings are configured, the API connects to PostgreSQL, verifies database reachability, discovers the configured OIDC issuer and enables `GET /v1/me`. This route accepts only a verified OIDC bearer access token and returns the internal account UUID; it does not expose the OIDC subject or email. In development, omitting all three settings leaves health/metadata available and `/v1/me` returns 503. Partial configuration is rejected. Production requires all three:
 - `CLONET_DATABASE_URL`
 - `CLONET_OIDC_ISSUER`
 - `CLONET_OIDC_AUDIENCE`
 
-The account resolver provisions a new account on first verified login, serialized for concurrent first logins of the same (issuer, subject). Apply the reviewed SQL migration before enabling the authenticated API. Migrations are deliberately not executed automatically by server startup.
+The account resolver provisions a new account on first verified login, serialized for concurrent first logins of the same (issuer, subject). Apply reviewed SQL migrations before enabling the authenticated API. From `backend/api`, run `CLONET_DATABASE_URL=... go run ./cmd/migrate`. The command applies ordered `*.up.sql` files once, records them in `clonet_schema_migrations`, and uses a PostgreSQL advisory lock to prevent concurrent migration runners. Set `CLONET_MIGRATIONS_DIR` to override the default `./migrations` directory. Migrations are deliberately not executed automatically by server startup.
 
 ## Local identity provider
 
@@ -42,4 +42,4 @@ Production must use managed secrets, TLS, hardened Keycloak configuration, durab
 
 ## Current implementation status
 
-OIDC token verification and PostgreSQL account mapping are now wired into server startup when configured. The protected `GET /v1/me` route is implemented. The initial schema still requires explicit migration application. PostgreSQL device enrollment repository, authorization grants/policies, rate limiting and authenticated WebSocket presence remain outstanding. No gateway enrollment route is exposed yet.
+OIDC token verification, PostgreSQL account mapping, device enrollment and owner-scoped device routes are wired into server startup when configured. Owner-managed gateway capability grants are persisted and covered by integration and HTTP route tests. Apply migrations explicitly with the migration CLI. Rate limiting, abuse controls, companion-operation authorization enforcement and authenticated WebSocket presence remain outstanding.
