@@ -37,12 +37,15 @@ func (a *PostgresAccounts) ResolveAccount(ctx context.Context, issuer, subject s
 		return "", fmt.Errorf("lock account identity: %w", err)
 	}
 
-	var accountID string
+	var accountID, accountStatus string
 	err = tx.QueryRow(ctx,
-		"SELECT account_id::text FROM account_identities WHERE issuer = $1 AND subject = $2",
+		"SELECT ai.account_id::text, a.status FROM account_identities ai JOIN accounts a ON a.id = ai.account_id WHERE ai.issuer = $1 AND ai.subject = $2",
 		issuer, subject,
-	).Scan(&accountID)
+	).Scan(&accountID, &accountStatus)
 	if err == nil {
+		if accountStatus != "active" {
+			return "", fmt.Errorf("CLONET account is not active")
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return "", fmt.Errorf("commit account identity lookup: %w", err)
 		}

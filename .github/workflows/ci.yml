@@ -67,15 +67,8 @@ jobs:
           cache: true
           cache-dependency-path: backend/api/go.mod
 
-      - name: Resolve and tidy Go module graph
-        run: go mod tidy
-
-      - name: Capture resolved module lockfiles
-        run: |
-          echo "----- go.mod -----"
-          cat go.mod
-          echo "----- go.sum -----"
-          cat go.sum
+      - name: Verify module graph
+        run: go mod tidy -diff
 
       - name: Verify formatting
         shell: bash
