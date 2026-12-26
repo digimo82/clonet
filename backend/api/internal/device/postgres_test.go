@@ -58,6 +58,20 @@ func integrationRepository(t *testing.T) (*PostgresRepository, *pgxpool.Pool, st
 		admin.Close()
 		t.Fatalf("apply migration: %v", err)
 	}
+	sharingMigrationPath := filepath.Join("..", "..", "migrations", "0002_device_sharing_grants.up.sql")
+	sharingMigration, err := os.ReadFile(sharingMigrationPath)
+	if err != nil {
+		pool.Close()
+		_, _ = admin.Exec(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		admin.Close()
+		t.Fatalf("read sharing migration: %v", err)
+	}
+	if _, err := pool.Exec(ctx, string(sharingMigration)); err != nil {
+		pool.Close()
+		_, _ = admin.Exec(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		admin.Close()
+		t.Fatalf("apply sharing migration: %v", err)
+	}
 	t.Cleanup(func() {
 		pool.Close()
 		dropCtx, dropCancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -184,3 +198,80 @@ func TestPostgresConcurrentEnrollmentHasSingleWinner(t *testing.T) {
 }
 
 var _ = pgx.ErrNoRows
+
+
+func TestPostgresCapabilityGrantLifecycleAndIsolation(t *testing.T) {
+	repo, pool, _ := integrationRepository(t)
+	ctx := context.Background()
+	owner := createTestAccount(t, pool)
+	grantee := createTestAccount(t, pool)
+	outsider := createTestAccount(t, pool)
+
+	token, _, err := repo.IssueEnrollment(ctx, owner, DefaultEnrollmentTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway, _, err := repo.Enroll(ctx, token, "Shared gateway")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	grant, err := repo.CreateGrant(ctx, owner, gateway.ID, grantee, CapabilitySMS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if grant.Capability != CapabilitySMS || grant.GranteeAccountID != grantee || grant.OwnerAccountID != owner {
+		t.Fatalf("unexpected grant: %+v", grant)
+	}
+	for _, capability := range []Capability{CapabilitySMS, CapabilityVoice, CapabilityData} {
+		allowed, err := repo.HasCapability(ctx, grantee, gateway.ID, capability)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if allowed != (capability == CapabilitySMS) {
+			t.Errorf("HasCapability(%s) = %v, want %v", capability, allowed, capability == CapabilitySMS)
+		}
+	}
+	if allowed, err := repo.HasCapability(ctx, outsider, gateway.ID, CapabilitySMS); err != nil || allowed {
+		t.Fatalf("outsider access = (%v, %v), want (false, nil)", allowed, err)
+	}
+	if _, err := repo.CreateGrant(ctx, outsider, gateway.ID, grantee, CapabilityVoice); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-owner grant error = %v, want ErrNotFound", err)
+	}
+	if _, err := repo.CreateGrant(ctx, owner, gateway.ID, grantee, CapabilitySMS); !errors.Is(err, ErrGrantExists) {
+		t.Fatalf("duplicate grant error = %v, want ErrGrantExists", err)
+	}
+	if _, err := repo.CreateGrant(ctx, owner, gateway.ID, grantee, Capability("admin")); !errors.Is(err, ErrInvalidCapability) {
+		t.Fatalf("invalid capability error = %v, want ErrInvalidCapability", err)
+	}
+
+	grants, err := repo.ListGrants(ctx, owner, gateway.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(grants) != 1 || grants[0].ID != grant.ID {
+		t.Fatalf("listed grants = %+v, want exactly grant %s", grants, grant.ID)
+	}
+	if _, err := repo.ListGrants(ctx, outsider, gateway.ID); err != nil {
+		t.Fatal(err)
+	} else if otherGrants, _ := repo.ListGrants(ctx, outsider, gateway.ID); len(otherGrants) != 0 {
+		t.Fatalf("cross-owner grant listing leaked rows: %+v", otherGrants)
+	}
+
+	if err := repo.RevokeGrant(ctx, outsider, grant.ID); !errors.Is(err, ErrGrantNotFound) {
+		t.Fatalf("cross-owner revoke error = %v, want ErrGrantNotFound", err)
+	}
+	if err := repo.RevokeGrant(ctx, owner, grant.ID); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := repo.HasCapability(ctx, grantee, gateway.ID, CapabilitySMS); err != nil || allowed {
+		t.Fatalf("revoked capability access = (%v, %v), want (false, nil)", allowed, err)
+	}
+	grants, err = repo.ListGrants(ctx, owner, gateway.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(grants) != 1 || grants[0].RevokedAt == nil {
+		t.Fatalf("revoked grant not retained for audit: %+v", grants)
+	}
+}
