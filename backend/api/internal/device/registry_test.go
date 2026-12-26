@@ -116,3 +116,32 @@ func TestDeviceNameValidation(t *testing.T) {
 		t.Fatalf("valid retry failed: %v", err)
 	}
 }
+
+func TestConcurrentEnrollmentConsumesTokenOnce(t *testing.T) {
+	r := newTestRegistry()
+	token, _, err := r.IssueEnrollment("account-a", DefaultEnrollmentTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const attempts = 12
+	results := make(chan error, attempts)
+	for i := 0; i < attempts; i++ {
+		go func() {
+			_, _, enrollErr := r.Enroll(token, "Concurrent gateway")
+			results <- enrollErr
+		}()
+	}
+
+	successes := 0
+	for i := 0; i < attempts; i++ {
+		if err := <-results; err == nil {
+			successes++
+		} else if !errors.Is(err, ErrInvalidEnrollment) {
+			t.Fatalf("unexpected enrollment error: %v", err)
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("successful enrollments = %d, want exactly 1", successes)
+	}
+}
