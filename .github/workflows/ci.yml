@@ -67,11 +67,15 @@ jobs:
           cache: true
           cache-dependency-path: backend/api/go.mod
 
-      - name: Download Go modules
-        run: go mod download github.com/coreos/go-oidc/v3 github.com/jackc/pgx/v5
+      - name: Resolve and tidy Go module graph
+        run: go mod tidy
 
-      - name: Capture generated checksums for repository lockfile
-        run: cat go.sum
+      - name: Capture resolved module lockfiles
+        run: |
+          echo "----- go.mod -----"
+          cat go.mod
+          echo "----- go.sum -----"
+          cat go.sum
 
       - name: Verify formatting
         shell: bash
