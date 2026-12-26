@@ -1,0 +1,186 @@
+package device
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func integrationRepository(t *testing.T) (*PostgresRepository, *pgxpool.Pool, string) {
+	t.Helper()
+	dsn := os.Getenv("CLONET_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("CLONET_TEST_DATABASE_URL is not set")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	admin, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("connect to PostgreSQL: %v", err)
+	}
+	schema := fmt.Sprintf("clonet_test_%d", time.Now().UnixNano())
+	if _, err := admin.Exec(ctx, `CREATE SCHEMA "`+schema+`"`); err != nil {
+		admin.Close()
+		t.Fatalf("create test schema: %v", err)
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		admin.Close()
+		t.Fatalf("parse PostgreSQL config: %v", err)
+	}
+	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		_, _ = admin.Exec(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		admin.Close()
+		t.Fatalf("connect to isolated schema: %v", err)
+	}
+	migrationPath := filepath.Join("..", "..", "migrations", "0001_identity_devices.up.sql")
+	migration, err := os.ReadFile(migrationPath)
+	if err != nil {
+		pool.Close()
+		_, _ = admin.Exec(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		admin.Close()
+		t.Fatalf("read migration: %v", err)
+	}
+	if _, err := pool.Exec(ctx, string(migration)); err != nil {
+		pool.Close()
+		_, _ = admin.Exec(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		admin.Close()
+		t.Fatalf("apply migration: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Close()
+		dropCtx, dropCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer dropCancel()
+		_, _ = admin.Exec(dropCtx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		admin.Close()
+	})
+	return NewPostgresRepository(pool), pool, schema
+}
+
+func createTestAccount(t *testing.T, pool *pgxpool.Pool) string {
+	t.Helper()
+	var id string
+	if err := pool.QueryRow(context.Background(), `INSERT INTO accounts DEFAULT VALUES RETURNING id::text`).Scan(&id); err != nil {
+		t.Fatalf("create test account: %v", err)
+	}
+	return id
+}
+
+func TestPostgresEnrollmentLifecycleAndAccountIsolation(t *testing.T) {
+	repo, pool, _ := integrationRepository(t)
+	ctx := context.Background()
+	owner := createTestAccount(t, pool)
+	other := createTestAccount(t, pool)
+
+	token, _, err := repo.IssueEnrollment(ctx, owner, DefaultEnrollmentTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	device, credential, err := repo.Enroll(ctx, token, "Production gateway")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := repo.Enroll(ctx, token, "Replay"); !errors.Is(err, ErrInvalidEnrollment) {
+		t.Fatalf("replay error = %v, want ErrInvalidEnrollment", err)
+	}
+	if got, err := repo.Authenticate(ctx, credential); err != nil || got.ID != device.ID {
+		t.Fatalf("authenticate = (%+v, %v), want device %s", got, err, device.ID)
+	}
+	if _, err := repo.Get(ctx, other, device.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-account lookup error = %v, want ErrNotFound", err)
+	}
+	if err := repo.Revoke(ctx, other, device.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-account revoke error = %v, want ErrNotFound", err)
+	}
+	replacement, err := repo.RotateCredential(ctx, credential)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Authenticate(ctx, credential); !errors.Is(err, ErrInvalidCredential) {
+		t.Fatalf("old credential error = %v, want ErrInvalidCredential", err)
+	}
+	if _, err := repo.Authenticate(ctx, replacement); err != nil {
+		t.Fatalf("replacement credential failed: %v", err)
+	}
+	if err := repo.Revoke(ctx, owner, device.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Authenticate(ctx, replacement); !errors.Is(err, ErrDeviceRevoked) {
+		t.Fatalf("revoked credential error = %v, want ErrDeviceRevoked", err)
+	}
+}
+
+func TestPostgresEnrollmentExpires(t *testing.T) {
+	repo, pool, _ := integrationRepository(t)
+	ctx := context.Background()
+	owner := createTestAccount(t, pool)
+	token, _, err := repo.IssueEnrollment(ctx, owner, DefaultEnrollmentTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx,
+		`UPDATE device_enrollments SET expires_at = now() - interval '1 second' WHERE token_hash = $1`,
+		digestBytes(token)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := repo.Enroll(ctx, token, "Expired gateway"); !errors.Is(err, ErrInvalidEnrollment) {
+		t.Fatalf("expired enrollment error = %v, want ErrInvalidEnrollment", err)
+	}
+}
+
+func TestPostgresConcurrentEnrollmentHasSingleWinner(t *testing.T) {
+	repo, pool, _ := integrationRepository(t)
+	ctx := context.Background()
+	owner := createTestAccount(t, pool)
+	token, _, err := repo.IssueEnrollment(ctx, owner, DefaultEnrollmentTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const attempts = 10
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	successes := 0
+	unexpected := make([]error, 0)
+	for i := 0; i < attempts; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _, enrollErr := repo.Enroll(ctx, token, "Concurrent gateway")
+			mu.Lock()
+			defer mu.Unlock()
+			if enrollErr == nil {
+				successes++
+			} else if !errors.Is(enrollErr, ErrInvalidEnrollment) {
+				unexpected = append(unexpected, enrollErr)
+			}
+		}()
+	}
+	wg.Wait()
+	if len(unexpected) > 0 {
+		t.Fatalf("unexpected enrollment errors: %v", unexpected)
+	}
+	if successes != 1 {
+		t.Fatalf("successful enrollments = %d, want exactly one", successes)
+	}
+	var count int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM devices`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("persisted device count = %d, want 1", count)
+	}
+}
+
+var _ = pgx.ErrNoRows

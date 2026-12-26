@@ -14,14 +14,14 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Testable device enrollment domain core (in-memory development implementation).
 - [x] Select OIDC Authorization Code + PKCE; Keycloak is the self-hosted reference provider.
 - [x] Decide open registration with automatic first-login account provisioning; invitations are not required.
+- [x] Define PostgreSQL schema for accounts, external identity links, devices and enrollment records.
+- [x] Implement PostgreSQL device repository: hashed enrollment tokens and credentials, transactional single-use enrollment, authentication, rotation, owner-scoped lookup and revocation.
+- [x] Add PostgreSQL integration tests for replay, expiry, concurrent enrollment, credential rotation and cross-account denial.
+- [x] Run PostgreSQL integration tests in CI using a disposable PostgreSQL service.
+- [ ] Wire device repository into authenticated HTTP enrollment/device routes.
 - [ ] Implement owner-authorized gateway/line sharing grants with per-capability scope and revocation.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.
-- [x] Define PostgreSQL schema for accounts, external identity links, devices and enrollment records.
-- [ ] Implement OIDC access-token verification with strict issuer and API audience validation.
-- [ ] Implement account identity mapping by immutable (issuer, subject).
-- [ ] Implement pgx repository and transactional single-use enrollment.
-- [ ] Add PostgreSQL integration tests for replay, expiry, credential rotation and revocation.
-- [ ] Add authenticated HTTP account/device routes.
+- [ ] Add authenticated device credential middleware and route authorization.
 - [ ] Add authenticated outbound WebSocket presence, heartbeat and capability reporting.
 **Exit gates:** no cross-account access; concurrent enrollment has one winner; revoked credentials fail immediately; migrations and backups are tested; no secrets or message bodies in logs.
 
