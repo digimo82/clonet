@@ -55,7 +55,9 @@ Begin as a modular backend, not premature microservices. Split deployables only 
 - `GET /v1/devices`, `GET /v1/devices/{deviceID}`, `DELETE /v1/devices/{deviceID}` — OIDC-authenticated, account-scoped device management.
 - `POST /v1/device/heartbeat` — authenticated with a device credential, separate from human OIDC sessions.
 
-These are the initial control-plane routes, not a production-ready public service: rate limiting, abuse monitoring, capability grants, WebSocket presence, deployment TLS and endpoint-level security tests remain release gates.
+Owner sharing routes: `POST /v1/devices/{deviceID}/grants`, `GET /v1/devices/{deviceID}/grants`, and `DELETE /v1/devices/{deviceID}/grants/{grantID}`. Grants bind one recipient account to one gateway and an explicit non-empty subset of `sms`, `voice`, and `data`; optional expiry and immediate owner revocation are supported. Capability checks are exposed in the persistence layer for enforcement by later companion operations.
+
+These are the initial control-plane routes, not a production-ready public service: rate limiting, abuse monitoring, companion-operation authorization enforcement, WebSocket presence, deployment TLS and endpoint-level security tests remain release gates.
 
 ## Gateway capability contract
 Initial identifiers: `device.presence.v1`, `sms.receive.v1`, `sms.send.v1`, `voice.call.v1`, `data.tunnel.v1`, `sim.inventory.v1`, `esim.lifecycle.v1`.

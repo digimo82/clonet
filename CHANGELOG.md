@@ -5,6 +5,8 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
+- Add PostgreSQL-backed, owner-authorized gateway sharing grants with independent SMS, voice and data capabilities, expiry, listing and revocation.
+- Add owner-only HTTP endpoints to create, list and revoke per-gateway access grants.
 - Add OIDC-protected owner routes to issue single-use gateway enrollment tokens and list, inspect and revoke owned devices.
 - Add public token-consumption endpoint that returns the gateway credential once with `Cache-Control: no-store`.
 - Add separate device-bearer authentication and an authenticated gateway heartbeat endpoint.
@@ -23,5 +25,5 @@ All notable project changes are documented here. This project is in its foundati
 ### Notes
 - PostgreSQL schema migrations still require explicit application; API startup does not run SQL migrations.
 - Enrollment/device HTTP routes are now wired, but endpoint-level tests, request rate limiting and abuse monitoring remain outstanding.
-- Capability-scoped sharing grants, rate limiting/abuse monitoring and authenticated WebSocket presence are not yet implemented.
+- Capability grants are now persisted and manageable, but companion-operation enforcement and endpoint-level grant tests remain outstanding; rate limiting/abuse monitoring and authenticated WebSocket presence are also pending.
 - SMS, voice, data tunnelling and eSIM provisioning are not implemented.

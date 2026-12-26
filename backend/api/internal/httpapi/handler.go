@@ -21,6 +21,9 @@ type deviceRepository interface {
 	Get(context.Context, string, string) (device.Device, error)
 	List(context.Context, string) ([]device.Device, error)
 	Revoke(context.Context, string, string) error
+	CreateGrant(context.Context, string, string, string, []device.Capability, *time.Time) (device.AccessGrant, error)
+	ListGrants(context.Context, string, string) ([]device.AccessGrant, error)
+	RevokeGrant(context.Context, string, string, string) error
 }
 
 type Handler struct {
@@ -36,6 +39,11 @@ type metadata struct {
 }
 type currentUser struct { AccountID string `json:"account_id"` }
 type enrollmentRequest struct { TTLSeconds int `json:"ttl_seconds,omitempty"` }
+type createGrantRequest struct {
+	GranteeAccountID string `json:"grantee_account_id"`
+	Capabilities []device.Capability `json:"capabilities"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+}
 type enrollmentResponse struct {
 	Token string `json:"token"`
 	ExpiresAt time.Time `json:"expires_at"`
@@ -86,6 +94,9 @@ func newHandler(logger *slog.Logger, verifier identity.TokenVerifier, accounts i
 		owner("GET /v1/devices", h.listDevices)
 		owner("GET /v1/devices/{deviceID}", h.getDevice)
 		owner("DELETE /v1/devices/{deviceID}", h.revokeDevice)
+		owner("POST /v1/devices/{deviceID}/grants", h.createGrant)
+		owner("GET /v1/devices/{deviceID}/grants", h.listGrants)
+		owner("DELETE /v1/devices/{deviceID}/grants/{grantID}", h.revokeGrant)
 		h.mux.HandleFunc("POST /v1/device-enrollments/consume", h.consumeEnrollment)
 		h.mux.Handle("POST /v1/device/heartbeat", deviceMiddleware(devices, http.HandlerFunc(h.deviceHeartbeat)))
 	}
@@ -159,6 +170,69 @@ func (h *Handler) revokeDevice(w http.ResponseWriter, r *http.Request) {
 	if err != nil { h.logger.Error("revoke device", "error", err); http.Error(w, "could not revoke device", http.StatusInternalServerError); return }
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (h *Handler) createGrant(w http.ResponseWriter, r *http.Request) {
+	principal, ok := identity.PrincipalFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	var req createGrantRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	grant, err := h.devices.CreateGrant(r.Context(), principal.AccountID, r.PathValue("deviceID"), req.GranteeAccountID, req.Capabilities, req.ExpiresAt)
+	if errors.Is(err, device.ErrInvalidInput) {
+		http.Error(w, "invalid grant request", http.StatusBadRequest)
+		return
+	}
+	if errors.Is(err, device.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		h.logger.Error("create device access grant", "error", err)
+		http.Error(w, "could not create access grant", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusCreated, grant)
+}
+
+func (h *Handler) listGrants(w http.ResponseWriter, r *http.Request) {
+	principal, _ := identity.PrincipalFromContext(r.Context())
+	if _, err := h.devices.Get(r.Context(), principal.AccountID, r.PathValue("deviceID")); errors.Is(err, device.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	} else if err != nil {
+		h.logger.Error("verify device ownership for grants", "error", err)
+		http.Error(w, "could not list access grants", http.StatusInternalServerError)
+		return
+	}
+	grants, err := h.devices.ListGrants(r.Context(), principal.AccountID, r.PathValue("deviceID"))
+	if err != nil {
+		h.logger.Error("list device access grants", "error", err)
+		http.Error(w, "could not list access grants", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"grants": grants})
+}
+
+func (h *Handler) revokeGrant(w http.ResponseWriter, r *http.Request) {
+	principal, _ := identity.PrincipalFromContext(r.Context())
+	err := h.devices.RevokeGrant(r.Context(), principal.AccountID, r.PathValue("deviceID"), r.PathValue("grantID"))
+	if errors.Is(err, device.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		h.logger.Error("revoke device access grant", "error", err)
+		http.Error(w, "could not revoke access grant", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) deviceHeartbeat(w http.ResponseWriter, r *http.Request) {
 	item, ok := r.Context().Value(deviceContextKey{}).(device.Device)
 	if !ok { http.Error(w, "unauthorized", http.StatusUnauthorized); return }

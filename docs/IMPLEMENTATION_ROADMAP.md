@@ -19,7 +19,7 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Add PostgreSQL integration tests for replay, expiry, concurrent enrollment, credential rotation and cross-account denial.
 - [x] Run PostgreSQL integration tests in CI using a disposable PostgreSQL service.
 - [x] Wire the PostgreSQL device repository into authenticated owner enrollment and device-management HTTP routes.
-- [ ] Implement owner-authorized gateway/line sharing grants with per-capability scope and revocation.
+- [x] Implement owner-authorized gateway sharing grants with per-capability scope (SMS, voice, data), expiry and revocation at the persistence/API layer.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.
 - [x] Add separate device-credential middleware for gateway heartbeat; remaining device routes stay owner/OIDC-scoped.
 - [ ] Add authenticated outbound WebSocket presence and capability reporting (HTTP heartbeat is implemented as an interim health endpoint).
