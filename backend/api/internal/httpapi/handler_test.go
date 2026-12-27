@@ -13,6 +13,7 @@ import (
 
 	"github.com/digimo82/clonet/backend/api/internal/device"
 	"github.com/digimo82/clonet/backend/api/internal/identity"
+	"github.com/gorilla/websocket"
 )
 
 type testVerifier struct{}
@@ -35,6 +36,9 @@ type testDeviceRepository struct {
 	token      string
 	credential string
 	revoked    bool
+	presenceState device.PresenceState
+	presenceSession string
+	reportedCapabilities device.CapabilityReport
 }
 
 func (r *testDeviceRepository) IssueEnrollment(_ context.Context, accountID string, ttl time.Duration) (string, time.Time, error) {
@@ -211,6 +215,117 @@ func (r *testDeviceRepository) ListLineGrants(_ context.Context, ownerID, device
 		}
 	}
 	return result, nil
+}
+
+
+func (r *testDeviceRepository) MarkOnline(_ context.Context, deviceID, sessionID string) error {
+	if r.revoked || deviceID != r.item.ID {
+		return device.ErrDeviceRevoked
+	}
+	r.presenceState = device.PresenceOnline
+	r.presenceSession = sessionID
+	r.reportedCapabilities = device.CapabilityReport{}
+	return nil
+}
+
+func (r *testDeviceRepository) MarkOffline(_ context.Context, deviceID, sessionID string) error {
+	if deviceID == r.item.ID && r.presenceSession == sessionID {
+		r.presenceState = device.PresenceOffline
+		r.presenceSession = ""
+	}
+	return nil
+}
+
+func (r *testDeviceRepository) UpdateCapabilities(_ context.Context, deviceID, sessionID string, report device.CapabilityReport) error {
+	if deviceID != r.item.ID || r.presenceState != device.PresenceOnline || r.presenceSession != sessionID || r.revoked {
+		return device.ErrPresenceSessionLost
+	}
+	r.reportedCapabilities = report
+	return nil
+}
+
+func (r *testDeviceRepository) TouchPresence(_ context.Context, deviceID, sessionID string) error {
+	if deviceID != r.item.ID || r.presenceState != device.PresenceOnline || r.presenceSession != sessionID || r.revoked {
+		return device.ErrPresenceSessionLost
+	}
+	return nil
+}
+
+
+func TestAuthenticatedGatewayWebSocketPresenceAndCapabilities(t *testing.T) {
+	repo := &testDeviceRepository{
+		owner: "account-123",
+		item: device.Device{ID: "gateway-1", AccountID: "account-123", Name: "Gateway"},
+		credential: "device-secret",
+	}
+	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+	server := httptest.NewServer(handler)
+	defer server.Close()
+
+	wsURL := "ws" + strings.TrimPrefix(server.URL, "http") + "/v1/device/ws"
+	headers := http.Header{"Authorization": []string{"Bearer device-secret"}}
+	conn, response, err := websocket.DefaultDialer.Dial(wsURL, headers)
+	if err != nil {
+		if response != nil {
+			t.Fatalf("websocket dial failed: %v (HTTP %d)", err, response.StatusCode)
+		}
+		t.Fatalf("websocket dial failed: %v", err)
+	}
+	conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+
+	report := device.CapabilityReport{SMS: true, Voice: false, Data: true}
+	if err := conn.WriteJSON(gatewayMessage{Type: "capabilities", Capabilities: &report}); err != nil {
+		t.Fatal(err)
+	}
+	var ack gatewayAcknowledgement
+	if err := conn.ReadJSON(&ack); err != nil {
+		t.Fatal(err)
+	}
+	if ack.Type != "ack" || ack.RequestType != "capabilities" {
+		t.Fatalf("unexpected capabilities acknowledgement: %+v", ack)
+	}
+	if repo.presenceState != device.PresenceOnline || repo.reportedCapabilities != report {
+		t.Fatalf("presence/report = (%s, %+v), want online and %+v", repo.presenceState, repo.reportedCapabilities, report)
+	}
+
+	if err := conn.WriteJSON(gatewayMessage{Type: "heartbeat"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.ReadJSON(&ack); err != nil {
+		t.Fatal(err)
+	}
+	if ack.RequestType != "heartbeat" {
+		t.Fatalf("heartbeat acknowledgement = %+v", ack)
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for repo.presenceState != device.PresenceOffline && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if repo.presenceState != device.PresenceOffline || repo.presenceSession != "" {
+		t.Fatalf("disconnected gateway presence = (%s, %q), want offline", repo.presenceState, repo.presenceSession)
+	}
+}
+
+func TestGatewayWebSocketRequiresDeviceCredential(t *testing.T) {
+	repo := &testDeviceRepository{
+		owner: "account-123",
+		item: device.Device{ID: "gateway-1", AccountID: "account-123", Name: "Gateway"},
+		credential: "device-secret",
+	}
+	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	wsURL := "ws" + strings.TrimPrefix(server.URL, "http") + "/v1/device/ws"
+	conn, response, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	if conn != nil {
+		_ = conn.Close()
+	}
+	if err == nil || response == nil || response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated websocket response = (%v, %v), want HTTP 401", response, err)
+	}
 }
 
 func TestHealthEndpoint(t *testing.T) {

@@ -86,7 +86,7 @@ func (r *PostgresRepository) Enroll(ctx context.Context, token, name string) (De
 	if err := tx.Commit(ctx); err != nil {
 		return Device{}, "", fmt.Errorf("commit enrollment: %w", err)
 	}
-	return Device{ID: deviceID, AccountID: accountID, Name: name, CreatedAt: now}, credential, nil
+	return Device{ID: deviceID, AccountID: accountID, Name: name, CreatedAt: now, PresenceState: PresenceOffline}, credential, nil
 }
 
 func (r *PostgresRepository) Authenticate(ctx context.Context, credential string) (Device, error) {

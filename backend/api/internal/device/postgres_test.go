@@ -87,6 +87,21 @@ func integrationRepository(t *testing.T) (*PostgresRepository, *pgxpool.Pool, st
 		admin.Close()
 		t.Fatalf("apply line migration: %v", err)
 	}
+
+	presenceMigrationPath := filepath.Join("..", "..", "migrations", "0004_gateway_presence.up.sql")
+	presenceMigration, err := os.ReadFile(presenceMigrationPath)
+	if err != nil {
+		pool.Close()
+		_, _ = admin.Exec(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		admin.Close()
+		t.Fatalf("read presence migration: %v", err)
+	}
+	if _, err := pool.Exec(ctx, string(presenceMigration)); err != nil {
+		pool.Close()
+		_, _ = admin.Exec(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		admin.Close()
+		t.Fatalf("apply presence migration: %v", err)
+	}
 	t.Cleanup(func() {
 		pool.Close()
 		dropCtx, dropCancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -95,6 +110,65 @@ func integrationRepository(t *testing.T) (*PostgresRepository, *pgxpool.Pool, st
 		admin.Close()
 	})
 	return NewPostgresRepository(pool), pool, schema
+}
+
+
+func TestPostgresPresenceSessionFencingAndCapabilityReport(t *testing.T) {
+	repo, pool, _ := integrationRepository(t)
+	ctx := context.Background()
+	owner := createTestAccount(t, pool)
+	token, _, err := repo.IssueEnrollment(ctx, owner, DefaultEnrollmentTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway, _, err := repo.Enroll(ctx, token, "Presence test gateway")
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstSession, err := randomID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondSession, err := randomID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MarkOnline(ctx, gateway.ID, firstSession); err != nil {
+		t.Fatal(err)
+	}
+	report := CapabilityReport{SMS: true, Voice: false, Data: true}
+	if err := repo.UpdateCapabilities(ctx, gateway.ID, firstSession, report); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MarkOnline(ctx, gateway.ID, secondSession); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.TouchPresence(ctx, gateway.ID, firstSession); !errors.Is(err, ErrPresenceSessionLost) {
+		t.Fatalf("stale session heartbeat error = %v, want ErrPresenceSessionLost", err)
+	}
+	if err := repo.MarkOffline(ctx, gateway.ID, firstSession); err != nil {
+		t.Fatal(err)
+	}
+	current, err := repo.Get(ctx, owner, gateway.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.PresenceState != PresenceOnline || current.ReportedCapabilities != (CapabilityReport{}) {
+		t.Fatalf("stale disconnect changed current session: %+v", current)
+	}
+	if err := repo.UpdateCapabilities(ctx, gateway.ID, secondSession, report); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MarkOffline(ctx, gateway.ID, secondSession); err != nil {
+		t.Fatal(err)
+	}
+	current, err = repo.Get(ctx, owner, gateway.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.PresenceState != PresenceOffline || current.ReportedCapabilities != report {
+		t.Fatalf("offline presence/report = (%s, %+v), want offline and last report retained", current.PresenceState, current.ReportedCapabilities)
+	}
 }
 
 func createTestAccount(t *testing.T, pool *pgxpool.Pool) string {
