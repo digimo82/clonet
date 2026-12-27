@@ -309,8 +309,8 @@ func TestAuthenticatedGatewayWebSocketPresenceAndCapabilities(t *testing.T) {
 
 func TestGatewayWebSocketRequiresDeviceCredential(t *testing.T) {
 	repo := &testDeviceRepository{
-		owner: "account-123",
-		item: device.Device{ID: "gateway-1", AccountID: "account-123", Name: "Gateway"},
+		owner:      "account-123",
+		item:       device.Device{ID: "gateway-1", AccountID: "account-123", Name: "Gateway"},
 		credential: "device-secret",
 	}
 	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
