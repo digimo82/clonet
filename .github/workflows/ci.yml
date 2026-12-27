@@ -19,9 +19,7 @@ jobs:
     name: Repository sanity checks
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Check required documentation
         shell: bash
         run: |
@@ -29,7 +27,6 @@ jobs:
           for file in README.md CHANGELOG.md docs/PRODUCT_SPEC.md docs/TECHNICAL_ARCHITECTURE.md docs/IMPLEMENTATION_ROADMAP.md docs/SECURITY.md; do
             test -s "$file" || { echo "::error::Missing or empty required file: $file"; exit 1; }
           done
-
       - name: Check repository layout
         shell: bash
         run: |
@@ -37,7 +34,6 @@ jobs:
           for dir in apps/android-gateway apps/android-companion apps/ios-companion apps/admin-dashboard backend/api hardware protocols infrastructure docs tests; do
             test -d "$dir" || { echo "::error::Missing directory: $dir"; exit 1; }
           done
-
       - name: Check for accidental secret patterns
         shell: bash
         run: |
@@ -46,7 +42,6 @@ jobs:
             echo "::error::Potential secret material detected."
             exit 1
           fi
-
       - name: Check whitespace errors
         run: git diff --check
 
@@ -73,52 +68,41 @@ jobs:
       run:
         working-directory: backend/api
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version: "1.24.x"
           cache: true
           cache-dependency-path: backend/api/go.mod
-
       - name: Verify module graph
         run: go mod tidy -diff
-
       - name: Verify formatting
         shell: bash
         run: |
           set -euo pipefail
           files="$(gofmt -l .)"
-          if [ -n "$files" ]; then
-            echo "$files"
-            exit 1
-          fi
-
+          if [ -n "$files" ]; then echo "$files"; exit 1; fi
       - name: Run tests
         run: go test -race ./...
-
       - name: Build API
         run: go build ./cmd/server
 
-  android-gateway-core:
-    name: Android Gateway Kotlin core
+  android-gateway:
+    name: Android Gateway core and app
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
-
-      - name: Run Kotlin core tests
-        run: gradle -p apps/android-gateway test
+      - name: Run Kotlin core tests and build Android app
+        run: gradle -p apps/android-gateway test :app:assembleDebug

@@ -5,14 +5,18 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
+- Add an Android application module with a non-exported connected-device foreground service and persistent connection notification.
+- Add Android Keystore-backed AES-256-GCM credential storage; device bearer credentials are not passed in Intents, URLs, notifications or logs.
+- Add a provisioning boundary that validates secure endpoint configuration, persists the endpoint, stores the credential and starts the Gateway foreground service.
+- Add a Stop action to the Gateway notification and disable Android app backup for device-bound credentials.
 - Add a lifecycle-independent Gateway reconnect supervisor with bounded exponential backoff, state transitions, stale-callback fencing and deterministic scheduler tests.
 - Add an injectable scheduler and transport boundary so reconnect behavior can be tested without Android runtime or real time delays.
 - Add an OkHttp WebSocket transport adapter for Gateway Protocol v1 with bearer-header authentication, automatic pong handling, initial capability reporting, and explicit heartbeat/report methods.
-- Add MockWebServer integration tests for WebSocket handshake authentication, initial capability snapshot and heartbeat delivery.
-- Start a platform-neutral Kotlin Android Gateway core with strict Gateway Protocol v1 serialization and decoding.
+- Add MockWebServer integration tests for WebSocket handshake authentication, initial report and heartbeat delivery.
+- Start a Kotlin Gateway core with strict Gateway Protocol v1 serialization and decoding.
 - Validate secure WebSocket endpoint configuration and keep device credentials exclusively in the Authorization header.
 - Add bounded exponential reconnect backoff with injectable jitter and deterministic JVM tests.
-- Add a dedicated JDK 17 / Gradle CI job for Android Gateway core tests.
+- Add a dedicated JDK 17 / Gradle CI job for the Kotlin core and Android application build.
 - Publish Gateway WebSocket v1 protocol documentation and JSON Schema for heartbeat and capability availability messages.
 - Add authenticated device-bearer WebSocket presence channel with heartbeat and capability availability reporting.
 - Persist gateway online/offline state and capability snapshots; fence stale sessions so an old disconnect cannot mark a newer connection offline.
@@ -29,8 +33,9 @@ All notable project changes are documented here. This project is in its foundati
 - Initial product specification, architecture, roadmap, security baseline, Go API skeleton and device identity core.
 
 ### Notes
-- The Android Gateway module remains a JVM-testable Kotlin core, not yet a running Android app or lifecycle-managed agent. Foreground service, Android Keystore integration, enrollment UX and real device capability probes remain outstanding.
+- The Android application module is an early service-capable shell; enrollment UI, runtime capability probes and physical-device validation are not implemented.
+- Android app backup is disabled because the credential encryption key is device-bound.
 - PostgreSQL schema migrations are applied explicitly with go run ./cmd/migrate; API startup does not run SQL migrations.
-- Gateway WebSocket presence and capability reporting are implemented; reported availability is informational and does not grant access.
+- Gateway WebSocket presence and capability reporting are implemented; reported availability is informational only and does not grant access.
 - Line inventory and owner-facing routes are implemented. Companion command-path enforcement remains outstanding.
 - SMS, voice, data tunnelling and eSIM provisioning are not implemented.
