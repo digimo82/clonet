@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class GatewayWebSocketTransportTest {
@@ -22,6 +21,7 @@ class GatewayWebSocketTransportTest {
         val authorization = AtomicReference<String?>()
         val firstMessage = AtomicReference<String?>()
         val received = CountDownLatch(1)
+        val serverClosed = CountDownLatch(1)
         server.enqueue(
             MockResponse().withWebSocketUpgrade(
                 object : WebSocketListener() {
@@ -32,6 +32,14 @@ class GatewayWebSocketTransportTest {
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         firstMessage.set(text)
                         received.countDown()
+                    }
+
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        webSocket.close(code, reason)
+                    }
+
+                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                        serverClosed.countDown()
                     }
                 },
             ),
@@ -59,6 +67,7 @@ class GatewayWebSocketTransportTest {
             assertFalse(transport.connect(Capabilities()))
         } finally {
             transport.close()
+            assertTrue(serverClosed.await(3, TimeUnit.SECONDS), "WebSocket close handshake did not finish")
             server.shutdown()
         }
     }
@@ -68,12 +77,21 @@ class GatewayWebSocketTransportTest {
         val server = MockWebServer()
         val messages = mutableListOf<String>()
         val received = CountDownLatch(2)
+        val serverClosed = CountDownLatch(1)
         server.enqueue(
             MockResponse().withWebSocketUpgrade(
                 object : WebSocketListener() {
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         synchronized(messages) { messages.add(text) }
                         received.countDown()
+                    }
+
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        webSocket.close(code, reason)
+                    }
+
+                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                        serverClosed.countDown()
                     }
                 },
             ),
@@ -101,6 +119,7 @@ class GatewayWebSocketTransportTest {
             }
         } finally {
             transport.close()
+            assertTrue(serverClosed.await(3, TimeUnit.SECONDS), "WebSocket close handshake did not finish")
             server.shutdown()
         }
     }
