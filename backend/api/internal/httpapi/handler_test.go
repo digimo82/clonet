@@ -30,7 +30,7 @@ func (testAccounts) ResolveAccount(context.Context, string, string) (string, err
 }
 
 type testDeviceRepository struct {
-	accessible []device.AccessibleDevice
+	accessible           []device.AccessibleDevice
 	owner                string
 	item                 device.Device
 	grants               []device.SharingGrant
