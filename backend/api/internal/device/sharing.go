@@ -31,6 +31,7 @@ func (c Capability) Valid() bool {
 type SharingGrant struct {
 	ID               string     `json:"id"`
 	DeviceID         string     `json:"device_id"`
+	LineID           *string    `json:"line_id,omitempty"`
 	OwnerAccountID   string     `json:"owner_account_id"`
 	GranteeAccountID string     `json:"grantee_account_id"`
 	Capability       Capability `json:"capability"`

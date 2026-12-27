@@ -255,7 +255,7 @@ func (r *PostgresRepository) CreateGrant(ctx context.Context, ownerAccountID, de
 		 FROM devices d
 		 WHERE d.account_id::text = $1 AND d.id::text = $2 AND d.revoked_at IS NULL
 		 ON CONFLICT DO NOTHING
-		 RETURNING id::text, device_id::text, owner_account_id::text, grantee_account_id::text, capability, created_at, revoked_at`,
+		 RETURNING id::text, device_id::text, owner_account_id::text, grantee_account_id::text, capability, created_at, revoked_at, line_id::text`,
 		ownerAccountID, deviceID, granteeAccountID, string(capability)))
 	if err == nil {
 		return grant, nil
@@ -275,9 +275,81 @@ func (r *PostgresRepository) CreateGrant(ctx context.Context, ownerAccountID, de
 	return SharingGrant{}, ErrGrantExists
 }
 
+
+func (r *PostgresRepository) CreateLineGrant(ctx context.Context, ownerAccountID, deviceID, lineID, granteeAccountID string, capability Capability) (SharingGrant, error) {
+	ownerAccountID, deviceID, lineID, granteeAccountID = strings.TrimSpace(ownerAccountID), strings.TrimSpace(deviceID), strings.TrimSpace(lineID), strings.TrimSpace(granteeAccountID)
+	if ownerAccountID == "" || deviceID == "" || lineID == "" || granteeAccountID == "" || ownerAccountID == granteeAccountID {
+		return SharingGrant{}, ErrInvalidInput
+	}
+	if !capability.Valid() {
+		return SharingGrant{}, ErrInvalidCapability
+	}
+	var granteeExists bool
+	if err := r.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id::text = $1 AND status = 'active')`, granteeAccountID).Scan(&granteeExists); err != nil {
+		return SharingGrant{}, fmt.Errorf("validate grantee account: %w", err)
+	}
+	if !granteeExists {
+		return SharingGrant{}, ErrInvalidInput
+	}
+	grant, err := scanGrant(r.pool.QueryRow(ctx,
+		`INSERT INTO device_sharing_grants (owner_account_id, device_id, line_id, grantee_account_id, capability)
+		 SELECT d.account_id, d.id, l.id, $4, $5
+		 FROM devices d
+		 JOIN device_lines l ON l.device_id = d.id AND l.owner_account_id = d.account_id
+		 WHERE d.account_id::text = $1 AND d.id::text = $2 AND l.id::text = $3
+		   AND d.revoked_at IS NULL AND l.status = 'active' AND l.disabled_at IS NULL
+		 ON CONFLICT DO NOTHING
+		 RETURNING id::text, device_id::text, owner_account_id::text, grantee_account_id::text, capability, created_at, revoked_at, line_id::text`,
+		ownerAccountID, deviceID, lineID, granteeAccountID, string(capability)))
+	if err == nil {
+		return grant, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return SharingGrant{}, fmt.Errorf("create line sharing grant: %w", err)
+	}
+	var lineExists bool
+	if err := r.pool.QueryRow(ctx,
+		`SELECT EXISTS (
+			SELECT 1 FROM device_lines l JOIN devices d ON d.id = l.device_id AND d.account_id = l.owner_account_id
+			WHERE l.owner_account_id::text = $1 AND l.device_id::text = $2 AND l.id::text = $3
+			  AND l.status = 'active' AND l.disabled_at IS NULL AND d.revoked_at IS NULL
+		)`, ownerAccountID, deviceID, lineID).Scan(&lineExists); err != nil {
+		return SharingGrant{}, fmt.Errorf("check line for sharing grant: %w", err)
+	}
+	if !lineExists {
+		return SharingGrant{}, ErrLineNotFound
+	}
+	return SharingGrant{}, ErrGrantExists
+}
+
+func (r *PostgresRepository) ListLineGrants(ctx context.Context, ownerAccountID, deviceID, lineID string) ([]SharingGrant, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id::text, device_id::text, owner_account_id::text, grantee_account_id::text, capability, created_at, revoked_at, line_id::text
+		 FROM device_sharing_grants
+		 WHERE owner_account_id::text = $1 AND device_id::text = $2 AND line_id::text = $3
+		 ORDER BY created_at DESC, id`,
+		strings.TrimSpace(ownerAccountID), strings.TrimSpace(deviceID), strings.TrimSpace(lineID))
+	if err != nil {
+		return nil, fmt.Errorf("list line sharing grants: %w", err)
+	}
+	defer rows.Close()
+	grants := make([]SharingGrant, 0)
+	for rows.Next() {
+		grant, scanErr := scanGrant(rows)
+		if scanErr != nil {
+			return nil, fmt.Errorf("scan line sharing grant: %w", scanErr)
+		}
+		grants = append(grants, grant)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate line sharing grants: %w", err)
+	}
+	return grants, nil
+}
+
 func (r *PostgresRepository) ListGrants(ctx context.Context, ownerAccountID, deviceID string) ([]SharingGrant, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id::text, device_id::text, owner_account_id::text, grantee_account_id::text, capability, created_at, revoked_at
+		`SELECT id::text, device_id::text, owner_account_id::text, grantee_account_id::text, capability, created_at, revoked_at, line_id::text
 		 FROM device_sharing_grants
 		 WHERE owner_account_id::text = $1 AND device_id::text = $2
 		 ORDER BY created_at DESC, id`,
@@ -358,6 +430,7 @@ func scanGrant(row pgx.Row) (SharingGrant, error) {
 		&capability,
 		&grant.CreatedAt,
 		&grant.RevokedAt,
+		&grant.LineID,
 	)
 	if err != nil {
 		return SharingGrant{}, err
