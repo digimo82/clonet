@@ -44,6 +44,7 @@ The PostgreSQL line inventory binds each line to the same owner and gateway thro
 - `GET /v1/devices`, `GET /v1/devices/{deviceID}`, `DELETE /v1/devices/{deviceID}` — account-scoped gateway management.
 - `POST /v1/device/heartbeat` — device-bearer-authenticated heartbeat fallback.
 - `GET /v1/device/ws` — device-bearer-authenticated persistent WebSocket for heartbeat and capability availability reports.
+- Protocol v1 message contract and JSON Schema: `docs/GATEWAY_PROTOCOL.md` and `protocols/gateway-v1.schema.json`.
 - `POST/GET /v1/devices/{deviceID}/grants`, `DELETE /v1/device-grants/{grantID}` — owner-managed gateway and line-scoped capability grant revocation.
 - `POST/GET /v1/devices/{deviceID}/lines`, `PATCH /v1/devices/{deviceID}/lines/{lineID}` — owner-managed line inventory and active/disabled lifecycle.
 - `POST/GET /v1/devices/{deviceID}/lines/{lineID}/grants` — create and list capability grants scoped to one line.

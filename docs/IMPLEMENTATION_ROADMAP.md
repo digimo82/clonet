@@ -23,6 +23,7 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [ ] Enforce line-scoped grants in companion command paths.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.
 - [x] Add authenticated outbound WebSocket presence and capability reporting with session fencing; HTTP heartbeat remains available as a fallback.
+- [x] Publish the Gateway WebSocket v1 message contract and JSON Schema.
 **Exit gates:** no cross-account or cross-gateway access; disabled/revoked lines fail closed; stale WebSocket sessions cannot override current presence; capability reports are informational only; migrations/backups are tested; no subscriber identifiers or secrets in logs.
 
 ## Phase 2 — SMS vertical slice

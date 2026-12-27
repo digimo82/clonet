@@ -5,6 +5,7 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
+- Publish Gateway WebSocket v1 protocol documentation and JSON Schema for heartbeat and capability availability messages.
 - Add authenticated device-bearer WebSocket presence channel with heartbeat and capability availability reporting.
 - Persist gateway online/offline state and capability snapshots; fence stale sessions so an old disconnect cannot mark a newer connection offline.
 - Add migration 0004 for gateway presence and validated capability report state.
