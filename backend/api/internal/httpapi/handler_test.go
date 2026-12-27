@@ -36,9 +36,9 @@ type testDeviceRepository struct {
 	token      string
 	credential string
 	revoked    bool
-	presenceState device.PresenceState
-	presenceSession string
-	reportedCapabilities device.CapabilityReport
+	presenceState          device.PresenceState
+	presenceSession        string
+	reportedCapabilities  device.CapabilityReport
 }
 
 func (r *testDeviceRepository) IssueEnrollment(_ context.Context, accountID string, ttl time.Duration) (string, time.Time, error) {
@@ -217,7 +217,6 @@ func (r *testDeviceRepository) ListLineGrants(_ context.Context, ownerID, device
 	return result, nil
 }
 
-
 func (r *testDeviceRepository) MarkOnline(_ context.Context, deviceID, sessionID string) error {
 	if r.revoked || deviceID != r.item.ID {
 		return device.ErrDeviceRevoked
@@ -250,7 +249,6 @@ func (r *testDeviceRepository) TouchPresence(_ context.Context, deviceID, sessio
 	}
 	return nil
 }
-
 
 func TestAuthenticatedGatewayWebSocketPresenceAndCapabilities(t *testing.T) {
 	repo := &testDeviceRepository{

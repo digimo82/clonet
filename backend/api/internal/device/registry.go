@@ -17,7 +17,7 @@ var (
 	ErrInvalidCredential = errors.New("invalid device credential")
 	ErrDeviceRevoked     = errors.New("device is revoked")
 	ErrNotFound          = errors.New("device not found")
-	ErrInvalidInput      = errors.New("invalid input")
+	ErrInvalidInput        = errors.New("invalid input")
 	ErrPresenceSessionLost = errors.New("gateway presence session is no longer active")
 )
 
@@ -40,15 +40,15 @@ type CapabilityReport struct {
 }
 
 type Device struct {
-	ID         string    `json:"id"`
-	AccountID  string    `json:"account_id"`
-	Name       string    `json:"name"`
-	CreatedAt  time.Time `json:"created_at"`
-	LastSeenAt time.Time `json:"last_seen_at,omitempty"`
-	RevokedAt  time.Time `json:"revoked_at,omitempty"`
-	PresenceState PresenceState `json:"presence_state"`
-	ReportedCapabilities CapabilityReport `json:"reported_capabilities"`
-	PresenceUpdatedAt *time.Time `json:"presence_updated_at,omitempty"`
+	ID                   string            `json:"id"`
+	AccountID            string            `json:"account_id"`
+	Name                 string            `json:"name"`
+	CreatedAt            time.Time         `json:"created_at"`
+	LastSeenAt           time.Time         `json:"last_seen_at,omitempty"`
+	RevokedAt            time.Time         `json:"revoked_at,omitempty"`
+	PresenceState        PresenceState     `json:"presence_state"`
+	ReportedCapabilities CapabilityReport  `json:"reported_capabilities"`
+	PresenceUpdatedAt    *time.Time        `json:"presence_updated_at,omitempty"`
 }
 
 type enrollment struct {

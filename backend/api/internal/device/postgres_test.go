@@ -112,7 +112,6 @@ func integrationRepository(t *testing.T) (*PostgresRepository, *pgxpool.Pool, st
 	return NewPostgresRepository(pool), pool, schema
 }
 
-
 func TestPostgresPresenceSessionFencingAndCapabilityReport(t *testing.T) {
 	repo, pool, _ := integrationRepository(t)
 	ctx := context.Background()

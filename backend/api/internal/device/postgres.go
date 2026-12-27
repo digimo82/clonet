@@ -249,34 +249,76 @@ func (r *PostgresRepository) List(ctx context.Context, accountID string) ([]Devi
 }
 
 func (r *PostgresRepository) MarkOnline(ctx context.Context, deviceID, sessionID string) error {
-	if strings.TrimSpace(deviceID) == "" || strings.TrimSpace(sessionID) == "" { return ErrInvalidInput }
-	tag, err := r.pool.Exec(ctx, `UPDATE devices SET presence_state = 'online', presence_session_id = $2::uuid, presence_expires_at = now() + interval '90 seconds', reported_capabilities = '{"sms":false,"voice":false,"data":false}'::jsonb, presence_updated_at = now(), last_seen_at = now() WHERE id::text = $1 AND revoked_at IS NULL`, strings.TrimSpace(deviceID), strings.TrimSpace(sessionID))
-	if err != nil { return fmt.Errorf("mark gateway online: %w", err) }
-	if tag.RowsAffected() == 0 { return ErrDeviceRevoked }
+	if strings.TrimSpace(deviceID) == "" || strings.TrimSpace(sessionID) == "" {
+		return ErrInvalidInput
+	}
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE devices
+		 SET presence_state = 'online', presence_session_id = $2::uuid,
+		     presence_expires_at = now() + interval '90 seconds',
+		     reported_capabilities = '{"sms":false,"voice":false,"data":false}'::jsonb,
+		     presence_updated_at = now(), last_seen_at = now()
+		 WHERE id::text = $1 AND revoked_at IS NULL`,
+		strings.TrimSpace(deviceID), strings.TrimSpace(sessionID))
+	if err != nil {
+		return fmt.Errorf("mark gateway online: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrDeviceRevoked
+	}
 	return nil
 }
 
 func (r *PostgresRepository) UpdateCapabilities(ctx context.Context, deviceID, sessionID string, report CapabilityReport) error {
 	encoded, err := json.Marshal(report)
-	if err != nil { return fmt.Errorf("encode capability report: %w", err) }
-	tag, err := r.pool.Exec(ctx, `UPDATE devices SET reported_capabilities = $3::jsonb, last_seen_at = now(), presence_expires_at = now() + interval '90 seconds', presence_updated_at = now() WHERE id::text = $1 AND presence_session_id = $2::uuid AND presence_state = 'online' AND presence_expires_at > now() AND revoked_at IS NULL`, strings.TrimSpace(deviceID), strings.TrimSpace(sessionID), encoded)
-	if err != nil { return fmt.Errorf("update gateway capabilities: %w", err) }
-	if tag.RowsAffected() == 0 { return ErrPresenceSessionLost }
+	if err != nil {
+		return fmt.Errorf("encode capability report: %w", err)
+	}
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE devices
+		 SET reported_capabilities = $3::jsonb, last_seen_at = now(),
+		     presence_expires_at = now() + interval '90 seconds', presence_updated_at = now()
+		 WHERE id::text = $1 AND presence_session_id = $2::uuid
+		   AND presence_state = 'online' AND presence_expires_at > now() AND revoked_at IS NULL`,
+		strings.TrimSpace(deviceID), strings.TrimSpace(sessionID), encoded)
+	if err != nil {
+		return fmt.Errorf("update gateway capabilities: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrPresenceSessionLost
+	}
 	return nil
 }
 
 func (r *PostgresRepository) TouchPresence(ctx context.Context, deviceID, sessionID string) error {
-	tag, err := r.pool.Exec(ctx, `UPDATE devices SET last_seen_at = now(), presence_expires_at = now() + interval '90 seconds' WHERE id::text = $1 AND presence_session_id = $2::uuid AND presence_state = 'online' AND presence_expires_at > now() AND revoked_at IS NULL`, strings.TrimSpace(deviceID), strings.TrimSpace(sessionID))
-	if err != nil { return fmt.Errorf("touch gateway presence: %w", err) }
-	if tag.RowsAffected() == 0 { return ErrPresenceSessionLost }
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE devices
+		 SET last_seen_at = now(), presence_expires_at = now() + interval '90 seconds'
+		 WHERE id::text = $1 AND presence_session_id = $2::uuid
+		   AND presence_state = 'online' AND presence_expires_at > now() AND revoked_at IS NULL`,
+		strings.TrimSpace(deviceID), strings.TrimSpace(sessionID))
+	if err != nil {
+		return fmt.Errorf("touch gateway presence: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrPresenceSessionLost
+	}
 	return nil
 }
 
 func (r *PostgresRepository) MarkOffline(ctx context.Context, deviceID, sessionID string) error {
-	_, err := r.pool.Exec(ctx, `UPDATE devices SET presence_state = 'offline', presence_session_id = NULL, presence_expires_at = NULL, presence_updated_at = now() WHERE id::text = $1 AND presence_session_id = $2::uuid AND presence_state = 'online'`, strings.TrimSpace(deviceID), strings.TrimSpace(sessionID))
-	if err != nil { return fmt.Errorf("mark gateway offline: %w", err) }
+	_, err := r.pool.Exec(ctx,
+		`UPDATE devices
+		 SET presence_state = 'offline', presence_session_id = NULL,
+		     presence_expires_at = NULL, presence_updated_at = now()
+		 WHERE id::text = $1 AND presence_session_id = $2::uuid AND presence_state = 'online'`,
+		strings.TrimSpace(deviceID), strings.TrimSpace(sessionID))
+	if err != nil {
+		return fmt.Errorf("mark gateway offline: %w", err)
+	}
 	return nil
 }
+
 func (r *PostgresRepository) CreateGrant(ctx context.Context, ownerAccountID, deviceID, granteeAccountID string, capability Capability) (SharingGrant, error) {
 	ownerAccountID = strings.TrimSpace(ownerAccountID)
 	granteeAccountID = strings.TrimSpace(granteeAccountID)
