@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-
 func TestPostgresLineScopedGrantIsolation(t *testing.T) {
 	repo, pool, _ := integrationRepository(t)
 	ctx := context.Background()

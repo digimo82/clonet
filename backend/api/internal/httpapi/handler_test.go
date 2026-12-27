@@ -170,7 +170,6 @@ func (r *testDeviceRepository) SetLineStatus(_ context.Context, ownerID, deviceI
 	return device.Line{}, device.ErrLineNotFound
 }
 
-
 func (r *testDeviceRepository) CreateLineGrant(_ context.Context, ownerID, deviceID, lineID, granteeID string, capability device.Capability) (device.SharingGrant, error) {
 	if ownerID != r.owner || deviceID != r.item.ID {
 		return device.SharingGrant{}, device.ErrNotFound
@@ -352,7 +351,6 @@ func TestOwnerCanManageLineInventory(t *testing.T) {
 		t.Fatalf("line was not disabled: %+v", repo.lines[0])
 	}
 }
-
 
 func TestOwnerCanManageLineScopedCapabilityGrants(t *testing.T) {
 	repo := &testDeviceRepository{

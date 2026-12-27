@@ -275,7 +275,6 @@ func (r *PostgresRepository) CreateGrant(ctx context.Context, ownerAccountID, de
 	return SharingGrant{}, ErrGrantExists
 }
 
-
 func (r *PostgresRepository) CreateLineGrant(ctx context.Context, ownerAccountID, deviceID, lineID, granteeAccountID string, capability Capability) (SharingGrant, error) {
 	ownerAccountID, deviceID, lineID, granteeAccountID = strings.TrimSpace(ownerAccountID), strings.TrimSpace(deviceID), strings.TrimSpace(lineID), strings.TrimSpace(granteeAccountID)
 	if ownerAccountID == "" || deviceID == "" || lineID == "" || granteeAccountID == "" || ownerAccountID == granteeAccountID {

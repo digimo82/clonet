@@ -27,9 +27,9 @@ type deviceRepository interface {
 }
 
 type Handler struct {
-	logger  *slog.Logger
-	mux     *http.ServeMux
-	devices deviceRepository
+	logger     *slog.Logger
+	mux        *http.ServeMux
+	devices    deviceRepository
 	lines      lineRepository
 	lineGrants lineGrantRepository
 }

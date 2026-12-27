@@ -17,7 +17,6 @@ type lineRepository interface {
 	SetLineStatus(context.Context, string, string, string, device.LineStatus) (device.Line, error)
 }
 
-
 type lineGrantRepository interface {
 	CreateLineGrant(context.Context, string, string, string, string, device.Capability) (device.SharingGrant, error)
 	ListLineGrants(context.Context, string, string, string) ([]device.SharingGrant, error)
