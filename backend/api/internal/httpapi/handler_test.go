@@ -31,6 +31,7 @@ type testDeviceRepository struct {
 	owner      string
 	item       device.Device
 	grants     []device.SharingGrant
+	lines      []device.Line
 	token      string
 	credential string
 	revoked    bool
@@ -127,6 +128,49 @@ func (r *testDeviceRepository) RevokeGrant(_ context.Context, ownerID, grantID s
 	return device.ErrGrantNotFound
 }
 
+
+func (r *testDeviceRepository) CreateLine(_ context.Context, ownerID, deviceID, label string, kind device.LineKind) (device.Line, error) {
+	if ownerID != r.owner || deviceID != r.item.ID {
+		return device.Line{}, device.ErrNotFound
+	}
+	if strings.TrimSpace(label) == "" || len(label) > 80 || !kind.Valid() {
+		return device.Line{}, device.ErrInvalidInput
+	}
+	line := device.Line{ID: "line-1", DeviceID: deviceID, OwnerAccountID: ownerID, Label: label, Kind: kind, Status: device.LineStatusActive, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
+	r.lines = append(r.lines, line)
+	return line, nil
+}
+
+func (r *testDeviceRepository) ListLines(_ context.Context, ownerID, deviceID string) ([]device.Line, error) {
+	if ownerID != r.owner || deviceID != r.item.ID {
+		return nil, device.ErrNotFound
+	}
+	return append([]device.Line(nil), r.lines...), nil
+}
+
+func (r *testDeviceRepository) SetLineStatus(_ context.Context, ownerID, deviceID, lineID string, status device.LineStatus) (device.Line, error) {
+	if !status.Valid() {
+		return device.Line{}, device.ErrInvalidInput
+	}
+	if ownerID != r.owner || deviceID != r.item.ID {
+		return device.Line{}, device.ErrLineNotFound
+	}
+	for i := range r.lines {
+		if r.lines[i].ID == lineID {
+			r.lines[i].Status = status
+			r.lines[i].UpdatedAt = time.Now().UTC()
+			if status == device.LineStatusDisabled {
+				now := time.Now().UTC()
+				r.lines[i].DisabledAt = &now
+			} else {
+				r.lines[i].DisabledAt = nil
+			}
+			return r.lines[i], nil
+		}
+	}
+	return device.Line{}, device.ErrLineNotFound
+}
+
 func TestHealthEndpoint(t *testing.T) {
 	handler := NewHandler(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
@@ -221,6 +265,59 @@ func TestOwnerCanCreateListAndRevokeCapabilityGrant(t *testing.T) {
 	}
 	if repo.grants[0].RevokedAt == nil {
 		t.Fatal("grant was not marked revoked")
+	}
+}
+
+
+func TestOwnerCanManageLineInventory(t *testing.T) {
+	repo := &testDeviceRepository{
+		owner: "account-123",
+		item: device.Device{ID: "gateway-1", AccountID: "account-123", Name: "Gateway"},
+	}
+	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+
+	create := httptest.NewRequest(http.MethodPost, "/v1/devices/gateway-1/lines", strings.NewReader(`{"label":"Primary SIM","kind":"physical_sim"}`))
+	create.Header.Set("Authorization", "Bearer valid-test-token")
+	createRec := httptest.NewRecorder()
+	handler.ServeHTTP(createRec, create)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create line status = %d, body=%s", createRec.Code, createRec.Body.String())
+	}
+	var line device.Line
+	if err := json.Unmarshal(createRec.Body.Bytes(), &line); err != nil {
+		t.Fatal(err)
+	}
+	if line.ID != "line-1" || line.Status != device.LineStatusActive || line.Kind != device.LineKindPhysicalSIM {
+		t.Fatalf("unexpected line response: %+v", line)
+	}
+
+	list := httptest.NewRequest(http.MethodGet, "/v1/devices/gateway-1/lines", nil)
+	list.Header.Set("Authorization", "Bearer valid-test-token")
+	listRec := httptest.NewRecorder()
+	handler.ServeHTTP(listRec, list)
+	if listRec.Code != http.StatusOK || !strings.Contains(listRec.Body.String(), "Primary SIM") {
+		t.Fatalf("list lines response = %d %s", listRec.Code, listRec.Body.String())
+	}
+
+	update := httptest.NewRequest(http.MethodPatch, "/v1/devices/gateway-1/lines/line-1", strings.NewReader(`{"status":"disabled"}`))
+	update.Header.Set("Authorization", "Bearer valid-test-token")
+	updateRec := httptest.NewRecorder()
+	handler.ServeHTTP(updateRec, update)
+	if updateRec.Code != http.StatusOK {
+		t.Fatalf("disable line status = %d, body=%s", updateRec.Code, updateRec.Body.String())
+	}
+	if repo.lines[0].Status != device.LineStatusDisabled || repo.lines[0].DisabledAt == nil {
+		t.Fatalf("line was not disabled: %+v", repo.lines[0])
+	}
+}
+
+func TestLineInventoryRoutesRequireOwnerAuthentication(t *testing.T) {
+	repo := &testDeviceRepository{owner: "account-123"}
+	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/devices/gateway-1/lines", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
 	}
 }
 
