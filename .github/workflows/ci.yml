@@ -107,4 +107,4 @@ jobs:
         with:
           gradle-version: "8.10.2"
       - name: Run Kotlin core tests and build Android app
-        run: gradle -p apps/android-gateway test :app:assembleDebug
+        run: gradle -p apps/android-gateway :test :app:assembleDebug
