@@ -1,57 +1,73 @@
 package device
 
 import (
-    "context"
-    "errors"
-    "os"
-    "path/filepath"
-    "testing"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
 )
 
 func TestPostgresLineInventoryAndCapabilityLifecycle(t *testing.T) {
-    repo, pool, _ := integrationRepository(t)
-    migration, err := os.ReadFile(filepath.Join("..", "..", "migrations", "0003_device_lines.up.sql"))
-    if err != nil { t.Fatal(err) }
-    if _, err := pool.Exec(context.Background(), string(migration)); err != nil { t.Fatalf("apply line migration: %v", err) }
+	repo, pool, _ := integrationRepository(t)
+	migration, err := os.ReadFile(filepath.Join("..", "..", "migrations", "0003_device_lines.up.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), string(migration)); err != nil {
+		t.Fatalf("apply line migration: %v", err)
+	}
 
-    ctx := context.Background()
-    owner := createTestAccount(t, pool)
-    grantee := createTestAccount(t, pool)
-    outsider := createTestAccount(t, pool)
-    token, _, err := repo.IssueEnrollment(ctx, owner, DefaultEnrollmentTTL)
-    if err != nil { t.Fatal(err) }
-    gateway, _, err := repo.Enroll(ctx, token, "Line inventory gateway")
-    if err != nil { t.Fatal(err) }
+	ctx := context.Background()
+	owner := createTestAccount(t, pool)
+	grantee := createTestAccount(t, pool)
+	outsider := createTestAccount(t, pool)
+	token, _, err := repo.IssueEnrollment(ctx, owner, DefaultEnrollmentTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway, _, err := repo.Enroll(ctx, token, "Line inventory gateway")
+	if err != nil {
+		t.Fatal(err)
+	}
 
-    line, err := repo.CreateLine(ctx, owner, gateway.ID, "Primary SIM", LineKindPhysicalSIM)
-    if err != nil { t.Fatal(err) }
-    if line.ID == "" || line.DeviceID != gateway.ID || line.Status != LineStatusActive {
-        t.Fatalf("unexpected line: %+v", line)
-    }
-    lines, err := repo.ListLines(ctx, owner, gateway.ID)
-    if err != nil || len(lines) != 1 || lines[0].ID != line.ID {
-        t.Fatalf("list lines = (%+v, %v), want one line", lines, err)
-    }
-    if _, err := repo.CreateLine(ctx, outsider, gateway.ID, "Unauthorized", LineKindESIM); !errors.Is(err, ErrNotFound) {
-        t.Fatalf("cross-owner line creation error = %v, want ErrNotFound", err)
-    }
+	line, err := repo.CreateLine(ctx, owner, gateway.ID, "Primary SIM", LineKindPhysicalSIM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.ID == "" || line.DeviceID != gateway.ID || line.Status != LineStatusActive {
+		t.Fatalf("unexpected line: %+v", line)
+	}
+	lines, err := repo.ListLines(ctx, owner, gateway.ID)
+	if err != nil || len(lines) != 1 || lines[0].ID != line.ID {
+		t.Fatalf("list lines = (%+v, %v), want one line", lines, err)
+	}
+	if _, err := repo.CreateLine(ctx, outsider, gateway.ID, "Unauthorized", LineKindESIM); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-owner line creation error = %v, want ErrNotFound", err)
+	}
 
-    if _, err := repo.CreateGrant(ctx, owner, gateway.ID, grantee, CapabilitySMS); err != nil { t.Fatal(err) }
-    allowed, err := repo.HasLineCapability(ctx, grantee, gateway.ID, line.ID, CapabilitySMS)
-    if err != nil || !allowed { t.Fatalf("gateway grant should authorize active line: (%v, %v)", allowed, err) }
-    if allowed, err := repo.HasLineCapability(ctx, outsider, gateway.ID, line.ID, CapabilitySMS); err != nil || allowed {
-        t.Fatalf("outsider line access = (%v, %v), want false", allowed, err)
-    }
+	if _, err := repo.CreateGrant(ctx, owner, gateway.ID, grantee, CapabilitySMS); err != nil {
+		t.Fatal(err)
+	}
+	allowed, err := repo.HasLineCapability(ctx, grantee, gateway.ID, line.ID, CapabilitySMS)
+	if err != nil || !allowed {
+		t.Fatalf("gateway grant should authorize active line: (%v, %v)", allowed, err)
+	}
+	if allowed, err := repo.HasLineCapability(ctx, outsider, gateway.ID, line.ID, CapabilitySMS); err != nil || allowed {
+		t.Fatalf("outsider line access = (%v, %v), want false", allowed, err)
+	}
 
-    disabled, err := repo.SetLineStatus(ctx, owner, gateway.ID, line.ID, LineStatusDisabled)
-    if err != nil { t.Fatal(err) }
-    if disabled.DisabledAt == nil || disabled.Status != LineStatusDisabled {
-        t.Fatalf("disabled line metadata missing: %+v", disabled)
-    }
-    if allowed, err := repo.HasLineCapability(ctx, grantee, gateway.ID, line.ID, CapabilitySMS); err != nil || allowed {
-        t.Fatalf("disabled line remained authorized: (%v, %v)", allowed, err)
-    }
-    if _, err := repo.SetLineStatus(ctx, outsider, gateway.ID, line.ID, LineStatusActive); !errors.Is(err, ErrLineNotFound) {
-        t.Fatalf("cross-owner line update error = %v, want ErrLineNotFound", err)
-    }
+	disabled, err := repo.SetLineStatus(ctx, owner, gateway.ID, line.ID, LineStatusDisabled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if disabled.DisabledAt == nil || disabled.Status != LineStatusDisabled {
+		t.Fatalf("disabled line metadata missing: %+v", disabled)
+	}
+	if allowed, err := repo.HasLineCapability(ctx, grantee, gateway.ID, line.ID, CapabilitySMS); err != nil || allowed {
+		t.Fatalf("disabled line remained authorized: (%v, %v)", allowed, err)
+	}
+	if _, err := repo.SetLineStatus(ctx, outsider, gateway.ID, line.ID, LineStatusActive); !errors.Is(err, ErrLineNotFound) {
+		t.Fatalf("cross-owner line update error = %v, want ErrLineNotFound", err)
+	}
 }
