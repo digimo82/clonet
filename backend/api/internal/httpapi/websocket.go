@@ -32,7 +32,7 @@ type presenceRepository interface {
 
 type gatewayMessage struct {
 	Type         string                  `json:"type"`
-	Capabilities *device.CapabilityReport `json:"capabilities,omitempty"`
+	Capabilities *device.CapabilityReport   `json:"capabilities,omitempty"`
 }
 
 type gatewayAcknowledgement struct {

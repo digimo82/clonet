@@ -13,10 +13,10 @@ import (
 )
 
 var (
-	ErrInvalidEnrollment = errors.New("invalid or expired enrollment token")
-	ErrInvalidCredential = errors.New("invalid device credential")
-	ErrDeviceRevoked     = errors.New("device is revoked")
-	ErrNotFound          = errors.New("device not found")
+	ErrInvalidEnrollment   = errors.New("invalid or expired enrollment token")
+	ErrInvalidCredential   = errors.New("invalid device credential")
+	ErrDeviceRevoked       = errors.New("device is revoked")
+	ErrNotFound            = errors.New("device not found")
 	ErrInvalidInput        = errors.New("invalid input")
 	ErrPresenceSessionLost = errors.New("gateway presence session is no longer active")
 )

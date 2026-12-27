@@ -29,13 +29,13 @@ func (testAccounts) ResolveAccount(context.Context, string, string) (string, err
 }
 
 type testDeviceRepository struct {
-	owner      string
-	item       device.Device
-	grants     []device.SharingGrant
-	lines      []device.Line
-	token      string
-	credential string
-	revoked    bool
+	owner                string
+	item                 device.Device
+	grants               []device.SharingGrant
+	lines                []device.Line
+	token                string
+	credential           string
+	revoked              bool
 	presenceState        device.PresenceState
 	presenceSession      string
 	reportedCapabilities device.CapabilityReport
