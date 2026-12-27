@@ -76,7 +76,7 @@ func TestApplyIsTransactionalAndIdempotent(t *testing.T) {
 	}
 	if len(first) != 3 {
 		t.Fatalf("first Apply() returned %v; want three migrations", first)
-}
+	}
 	second, err := Apply(ctx, pool, migrationsDir)
 	if err != nil {
 		t.Fatal(err)
@@ -90,5 +90,5 @@ func TestApplyIsTransactionalAndIdempotent(t *testing.T) {
 	}
 	if count != 3 {
 		t.Fatalf("migration ledger count = %d, want 3", count)
-}
+	}
 }
