@@ -42,4 +42,4 @@ Production must use managed secrets, TLS, hardened Keycloak configuration, durab
 
 ## Current implementation status
 
-OIDC token verification, PostgreSQL account mapping, device enrollment and owner-scoped device routes are wired into server startup when configured. Owner-managed gateway capability grants are persisted and covered by integration and HTTP route tests. Apply migrations explicitly with the migration CLI. Rate limiting, abuse controls, companion-operation authorization enforcement and authenticated WebSocket presence remain outstanding.
+OIDC token verification, PostgreSQL account mapping, device enrollment and owner-scoped device routes are wired into server startup when configured. Owner-managed gateway capability grants and SIM/eSIM line inventory are persisted and exposed through owner-authenticated HTTP routes. Line-scoped sharing grants and companion command enforcement remain outstanding. Apply migrations explicitly with the migration CLI. Rate limiting, abuse controls, companion-operation authorization enforcement and authenticated WebSocket presence remain outstanding.

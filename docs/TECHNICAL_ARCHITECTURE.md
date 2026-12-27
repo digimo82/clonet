@@ -43,7 +43,7 @@ The PostgreSQL line inventory binds each line to the same owner and gateway thro
 - `POST /v1/device-enrollments/consume` — gateway consumes token and receives credential once.
 - `GET /v1/devices`, `GET /v1/devices/{deviceID}`, `DELETE /v1/devices/{deviceID}` — account-scoped gateway management.
 - `POST /v1/device/heartbeat` — device-bearer-authenticated heartbeat.
-- `POST/GET /v1/devices/{deviceID}/grants`, `DELETE /v1/device-grants/{grantID}` — owner-managed gateway capability grants.
+- `POST/GET /v1/devices/{deviceID}/grants`, `DELETE /v1/device-grants/{grantID}` — owner-managed gateway capability grants.\n- `POST/GET /v1/devices/{deviceID}/lines`, `PATCH /v1/devices/{deviceID}/lines/{lineID}` — owner-managed line inventory and active/disabled lifecycle.
 
 These are control-plane foundations, not production-ready telephony features. SMS, voice, data tunnelling, eSIM provisioning, companion clients, WebSocket presence and operational security gates remain outstanding.
 

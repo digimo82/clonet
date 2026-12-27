@@ -17,7 +17,7 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] PostgreSQL SIM/eSIM line inventory with opaque internal UUIDs, owner/gateway isolation, active/disabled lifecycle and audit timestamps.
 - [x] Database-enforced line-to-gateway ownership relation; line metadata deliberately excludes IMSI/ICCID and subscriber secrets.
 - [x] Line capability authorization recognizes active gateway-wide grants and rejects disabled lines.
-- [ ] Add owner-facing HTTP routes for line inventory and line-scoped grant creation/list/revocation.
+- [x] Add owner-facing HTTP routes to create, list and activate/disable SIM/eSIM line inventory.\n- [ ] Add line-scoped grant creation/list/revocation and enforce it in each companion command path.
 - [ ] Add line-scoped grant management and enforce it in each companion command path.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.
 - [ ] Add authenticated outbound WebSocket presence and capability reporting (HTTP heartbeat remains interim).

@@ -5,7 +5,7 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
-- Add PostgreSQL SIM/eSIM line inventory with opaque UUIDs, gateway ownership constraints, active/disabled lifecycle and owner-scoped repository operations.
+- Add OIDC-protected owner routes to create, list and activate/disable SIM/eSIM line inventory.\n- Add PostgreSQL SIM/eSIM line inventory with opaque UUIDs, gateway ownership constraints, active/disabled lifecycle and owner-scoped repository operations.
 - Add line-level capability evaluation that combines gateway-wide grants with line state and fails closed for disabled lines.
 - Add PostgreSQL integration coverage for line creation, listing, cross-owner isolation, capability checks and disable behavior.
 - Add migration 0003 for line inventory and optional line-scoped grant relation.
@@ -30,7 +30,7 @@ All notable project changes are documented here. This project is in its foundati
 
 ### Notes
 - PostgreSQL schema migrations are applied explicitly with `go run ./cmd/migrate`; API startup does not run SQL migrations.
-- Line inventory persistence and authorization are implemented; owner-facing line HTTP routes and line-scoped grant management remain outstanding.
+- Line inventory persistence and owner-facing HTTP routes are implemented; line-scoped grant management and command-path enforcement remain outstanding.
 - Enrollment/device and gateway-sharing routes are wired; broader endpoint security tests, request rate limiting and abuse monitoring remain outstanding.
 - Gateway grants remain usable across active lines; line-specific grants are supported by the new schema relation but not yet exposed through the API.
 - SMS, voice, data tunnelling and eSIM provisioning are not implemented.
