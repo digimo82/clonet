@@ -121,6 +121,7 @@ func newHandler(logger *slog.Logger, verifier identity.TokenVerifier, accounts i
 		owner := func(pattern string, handler http.HandlerFunc) {
 			h.mux.Handle(pattern, identity.Middleware(verifier, accounts, handler))
 		}
+		h.mux.Handle("GET /v1/access/devices", identity.Middleware(verifier, accounts, http.HandlerFunc(h.listAccessible)))
 		owner("POST /v1/devices/enrollments", h.issueEnrollment)
 		owner("GET /v1/devices", h.listDevices)
 		owner("GET /v1/devices/{deviceID}", h.getDevice)
