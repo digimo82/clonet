@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -36,6 +37,7 @@ type testDeviceRepository struct {
 	token                string
 	credential           string
 	revoked              bool
+	presenceMu           sync.Mutex
 	presenceState        device.PresenceState
 	presenceSession      string
 	reportedCapabilities device.CapabilityReport
@@ -218,6 +220,8 @@ func (r *testDeviceRepository) ListLineGrants(_ context.Context, ownerID, device
 }
 
 func (r *testDeviceRepository) MarkOnline(_ context.Context, deviceID, sessionID string) error {
+	r.presenceMu.Lock()
+	defer r.presenceMu.Unlock()
 	if r.revoked || deviceID != r.item.ID {
 		return device.ErrDeviceRevoked
 	}
@@ -228,6 +232,8 @@ func (r *testDeviceRepository) MarkOnline(_ context.Context, deviceID, sessionID
 }
 
 func (r *testDeviceRepository) MarkOffline(_ context.Context, deviceID, sessionID string) error {
+	r.presenceMu.Lock()
+	defer r.presenceMu.Unlock()
 	if deviceID == r.item.ID && r.presenceSession == sessionID {
 		r.presenceState = device.PresenceOffline
 		r.presenceSession = ""
@@ -236,6 +242,8 @@ func (r *testDeviceRepository) MarkOffline(_ context.Context, deviceID, sessionI
 }
 
 func (r *testDeviceRepository) UpdateCapabilities(_ context.Context, deviceID, sessionID string, report device.CapabilityReport) error {
+	r.presenceMu.Lock()
+	defer r.presenceMu.Unlock()
 	if deviceID != r.item.ID || r.presenceState != device.PresenceOnline || r.presenceSession != sessionID || r.revoked {
 		return device.ErrPresenceSessionLost
 	}
@@ -244,10 +252,18 @@ func (r *testDeviceRepository) UpdateCapabilities(_ context.Context, deviceID, s
 }
 
 func (r *testDeviceRepository) TouchPresence(_ context.Context, deviceID, sessionID string) error {
+	r.presenceMu.Lock()
+	defer r.presenceMu.Unlock()
 	if deviceID != r.item.ID || r.presenceState != device.PresenceOnline || r.presenceSession != sessionID || r.revoked {
 		return device.ErrPresenceSessionLost
 	}
 	return nil
+}
+
+func (r *testDeviceRepository) presenceSnapshot() (device.PresenceState, string, device.CapabilityReport) {
+	r.presenceMu.Lock()
+	defer r.presenceMu.Unlock()
+	return r.presenceState, r.presenceSession, r.reportedCapabilities
 }
 
 func TestAuthenticatedGatewayWebSocketPresenceAndCapabilities(t *testing.T) {
@@ -282,8 +298,9 @@ func TestAuthenticatedGatewayWebSocketPresenceAndCapabilities(t *testing.T) {
 	if ack.Type != "ack" || ack.RequestType != "capabilities" {
 		t.Fatalf("unexpected capabilities acknowledgement: %+v", ack)
 	}
-	if repo.presenceState != device.PresenceOnline || repo.reportedCapabilities != report {
-		t.Fatalf("presence/report = (%s, %+v), want online and %+v", repo.presenceState, repo.reportedCapabilities, report)
+	state, _, reported := repo.presenceSnapshot()
+	if state != device.PresenceOnline || reported != report {
+		t.Fatalf("presence/report = (%s, %+v), want online and %+v", state, reported, report)
 	}
 
 	if err := conn.WriteJSON(gatewayMessage{Type: "heartbeat"}); err != nil {
@@ -299,11 +316,13 @@ func TestAuthenticatedGatewayWebSocketPresenceAndCapabilities(t *testing.T) {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(2 * time.Second)
-	for repo.presenceState != device.PresenceOffline && time.Now().Before(deadline) {
+	state, session, _ := repo.presenceSnapshot()
+	for state != device.PresenceOffline && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
+		state, session, _ = repo.presenceSnapshot()
 	}
-	if repo.presenceState != device.PresenceOffline || repo.presenceSession != "" {
-		t.Fatalf("disconnected gateway presence = (%s, %q), want offline", repo.presenceState, repo.presenceSession)
+	if state != device.PresenceOffline || session != "" {
+		t.Fatalf("disconnected gateway presence = (%s, %q), want offline", state, session)
 	}
 }
 
