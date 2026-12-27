@@ -170,6 +170,50 @@ func (r *testDeviceRepository) SetLineStatus(_ context.Context, ownerID, deviceI
 	return device.Line{}, device.ErrLineNotFound
 }
 
+
+func (r *testDeviceRepository) CreateLineGrant(_ context.Context, ownerID, deviceID, lineID, granteeID string, capability device.Capability) (device.SharingGrant, error) {
+	if ownerID != r.owner || deviceID != r.item.ID {
+		return device.SharingGrant{}, device.ErrNotFound
+	}
+	if granteeID == "" || granteeID == ownerID {
+		return device.SharingGrant{}, device.ErrInvalidInput
+	}
+	if !capability.Valid() {
+		return device.SharingGrant{}, device.ErrInvalidCapability
+	}
+	var lineFound bool
+	for _, line := range r.lines {
+		if line.ID == lineID && line.Status == device.LineStatusActive {
+			lineFound = true
+		}
+	}
+	if !lineFound {
+		return device.SharingGrant{}, device.ErrLineNotFound
+	}
+	for _, existing := range r.grants {
+		if existing.LineID != nil && *existing.LineID == lineID && existing.GranteeAccountID == granteeID && existing.Capability == capability && existing.RevokedAt == nil {
+			return device.SharingGrant{}, device.ErrGrantExists
+		}
+	}
+	id := lineID
+	grant := device.SharingGrant{ID: "line-grant-1", DeviceID: deviceID, OwnerAccountID: ownerID, GranteeAccountID: granteeID, Capability: capability, LineID: &id, CreatedAt: time.Now().UTC()}
+	r.grants = append(r.grants, grant)
+	return grant, nil
+}
+
+func (r *testDeviceRepository) ListLineGrants(_ context.Context, ownerID, deviceID, lineID string) ([]device.SharingGrant, error) {
+	if ownerID != r.owner || deviceID != r.item.ID {
+		return nil, device.ErrNotFound
+	}
+	result := make([]device.SharingGrant, 0)
+	for _, grant := range r.grants {
+		if grant.LineID != nil && *grant.LineID == lineID {
+			result = append(result, grant)
+		}
+	}
+	return result, nil
+}
+
 func TestHealthEndpoint(t *testing.T) {
 	handler := NewHandler(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
@@ -306,6 +350,39 @@ func TestOwnerCanManageLineInventory(t *testing.T) {
 	}
 	if repo.lines[0].Status != device.LineStatusDisabled || repo.lines[0].DisabledAt == nil {
 		t.Fatalf("line was not disabled: %+v", repo.lines[0])
+	}
+}
+
+
+func TestOwnerCanManageLineScopedCapabilityGrants(t *testing.T) {
+	repo := &testDeviceRepository{
+		owner: "account-123",
+		item:  device.Device{ID: "gateway-1", AccountID: "account-123", Name: "Gateway"},
+		lines: []device.Line{{ID: "line-1", DeviceID: "gateway-1", OwnerAccountID: "account-123", Label: "Primary SIM", Kind: device.LineKindPhysicalSIM, Status: device.LineStatusActive}},
+	}
+	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+
+	create := httptest.NewRequest(http.MethodPost, "/v1/devices/gateway-1/lines/line-1/grants", strings.NewReader(`{"grantee_account_id":"account-456","capability":"sms"}`))
+	create.Header.Set("Authorization", "Bearer valid-test-token")
+	createRec := httptest.NewRecorder()
+	handler.ServeHTTP(createRec, create)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create line grant status = %d, body=%s", createRec.Code, createRec.Body.String())
+	}
+	var grant device.SharingGrant
+	if err := json.Unmarshal(createRec.Body.Bytes(), &grant); err != nil {
+		t.Fatal(err)
+	}
+	if grant.LineID == nil || *grant.LineID != "line-1" || grant.Capability != device.CapabilitySMS {
+		t.Fatalf("unexpected line grant: %+v", grant)
+	}
+
+	list := httptest.NewRequest(http.MethodGet, "/v1/devices/gateway-1/lines/line-1/grants", nil)
+	list.Header.Set("Authorization", "Bearer valid-test-token")
+	listRec := httptest.NewRecorder()
+	handler.ServeHTTP(listRec, list)
+	if listRec.Code != http.StatusOK || !strings.Contains(listRec.Body.String(), "line-grant-1") {
+		t.Fatalf("list line grants response = %d %s", listRec.Code, listRec.Body.String())
 	}
 }
 

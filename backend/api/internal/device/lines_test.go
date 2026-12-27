@@ -8,6 +8,67 @@ import (
 	"testing"
 )
 
+
+func TestPostgresLineScopedGrantIsolation(t *testing.T) {
+	repo, pool, _ := integrationRepository(t)
+	migration, err := os.ReadFile(filepath.Join("..", "..", "migrations", "0003_device_lines.up.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), string(migration)); err != nil {
+		t.Fatalf("apply line migration: %v", err)
+	}
+	ctx := context.Background()
+	owner := createTestAccount(t, pool)
+	grantee := createTestAccount(t, pool)
+	outsider := createTestAccount(t, pool)
+	token, _, err := repo.IssueEnrollment(ctx, owner, DefaultEnrollmentTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway, _, err := repo.Enroll(ctx, token, "Line scoped grants")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lineA, err := repo.CreateLine(ctx, owner, gateway.ID, "Line A", LineKindPhysicalSIM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lineB, err := repo.CreateLine(ctx, owner, gateway.ID, "Line B", LineKindESIM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant, err := repo.CreateLineGrant(ctx, owner, gateway.ID, lineB.ID, grantee, CapabilitySMS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if grant.LineID == nil || *grant.LineID != lineB.ID {
+		t.Fatalf("grant line_id = %v, want %s", grant.LineID, lineB.ID)
+	}
+	if allowed, err := repo.HasLineCapability(ctx, grantee, gateway.ID, lineB.ID, CapabilitySMS); err != nil || !allowed {
+		t.Fatalf("granted line access = (%v, %v), want (true, nil)", allowed, err)
+	}
+	if allowed, err := repo.HasLineCapability(ctx, grantee, gateway.ID, lineA.ID, CapabilitySMS); err != nil || allowed {
+		t.Fatalf("unshared line access = (%v, %v), want (false, nil)", allowed, err)
+	}
+	if _, err := repo.CreateLineGrant(ctx, outsider, gateway.ID, lineB.ID, grantee, CapabilitySMS); !errors.Is(err, ErrLineNotFound) {
+		t.Fatalf("cross-owner line grant error = %v, want ErrLineNotFound", err)
+	}
+	if _, err := repo.CreateLineGrant(ctx, owner, gateway.ID, lineB.ID, grantee, CapabilitySMS); !errors.Is(err, ErrGrantExists) {
+		t.Fatalf("duplicate line grant error = %v, want ErrGrantExists", err)
+	}
+	grants, err := repo.ListLineGrants(ctx, owner, gateway.ID, lineB.ID)
+	if err != nil || len(grants) != 1 || grants[0].ID != grant.ID {
+		t.Fatalf("list line grants = (%+v, %v), want grant %s", grants, err, grant.ID)
+	}
+	if _, err := repo.SetLineStatus(ctx, owner, gateway.ID, lineB.ID, LineStatusDisabled); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := repo.HasLineCapability(ctx, grantee, gateway.ID, lineB.ID, CapabilitySMS); err != nil || allowed {
+		t.Fatalf("disabled line access = (%v, %v), want (false, nil)", allowed, err)
+	}
+}
+
 func TestPostgresLineInventoryAndCapabilityLifecycle(t *testing.T) {
 	repo, pool, _ := integrationRepository(t)
 	migration, err := os.ReadFile(filepath.Join("..", "..", "migrations", "0003_device_lines.up.sql"))

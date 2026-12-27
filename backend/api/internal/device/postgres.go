@@ -370,6 +370,7 @@ func (r *PostgresRepository) ListGrants(ctx context.Context, ownerAccountID, dev
 			&capability,
 			&grant.CreatedAt,
 			&grant.RevokedAt,
+			&grant.LineID,
 		); err != nil {
 			return nil, fmt.Errorf("scan sharing grant: %w", err)
 		}
