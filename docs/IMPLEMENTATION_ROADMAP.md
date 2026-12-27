@@ -19,8 +19,8 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Line capability authorization recognizes active gateway-wide grants and rejects disabled lines.
 - [x] Add owner-facing HTTP routes to create, list and activate/disable SIM/eSIM line inventory.
 - [x] Add line-scoped grant creation/listing, with owner-only management and line isolation in capability checks.
-- [ ] Add revocation route for line-scoped grants and enforce grants in companion command paths.
-- [ ] Enforce line-scoped grants in each companion command path.
+- [x] Revoke line-scoped grants through the existing owner-scoped grant revocation endpoint.
+- [ ] Enforce line-scoped grants in companion command paths.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.
 - [ ] Add authenticated outbound WebSocket presence and capability reporting (HTTP heartbeat remains interim).
 **Exit gates:** no cross-account or cross-gateway access; disabled/revoked lines fail closed; migrations/backups are tested; no subscriber identifiers or secrets in logs.

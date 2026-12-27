@@ -382,6 +382,14 @@ func TestOwnerCanManageLineScopedCapabilityGrants(t *testing.T) {
 	if listRec.Code != http.StatusOK || !strings.Contains(listRec.Body.String(), "line-grant-1") {
 		t.Fatalf("list line grants response = %d %s", listRec.Code, listRec.Body.String())
 	}
+
+	revoke := httptest.NewRequest(http.MethodDelete, "/v1/device-grants/line-grant-1", nil)
+	revoke.Header.Set("Authorization", "Bearer valid-test-token")
+	revokeRec := httptest.NewRecorder()
+	handler.ServeHTTP(revokeRec, revoke)
+	if revokeRec.Code != http.StatusNoContent || repo.grants[0].RevokedAt == nil {
+		t.Fatalf("revoke line grant response = %d %s", revokeRec.Code, revokeRec.Body.String())
+	}
 }
 
 func TestLineInventoryRoutesRequireOwnerAuthentication(t *testing.T) {

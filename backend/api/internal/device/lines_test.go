@@ -54,11 +54,21 @@ func TestPostgresLineScopedGrantIsolation(t *testing.T) {
 	if err != nil || len(grants) != 1 || grants[0].ID != grant.ID {
 		t.Fatalf("list line grants = (%+v, %v), want grant %s", grants, err, grant.ID)
 	}
-	if _, err := repo.SetLineStatus(ctx, owner, gateway.ID, lineB.ID, LineStatusDisabled); err != nil {
+	if err := repo.RevokeGrant(ctx, owner, grant.ID); err != nil {
 		t.Fatal(err)
 	}
 	if allowed, err := repo.HasLineCapability(ctx, grantee, gateway.ID, lineB.ID, CapabilitySMS); err != nil || allowed {
-		t.Fatalf("disabled line access = (%v, %v), want (false, nil)", allowed, err)
+		t.Fatalf("revoked line grant access = (%v, %v), want (false, nil)", allowed, err)
+	}
+	voiceGrant, err := repo.CreateLineGrant(ctx, owner, gateway.ID, lineB.ID, grantee, CapabilityVoice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetLineStatus(ctx, owner, gateway.ID, lineB.ID, LineStatusDisabled); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := repo.HasLineCapability(ctx, grantee, gateway.ID, lineB.ID, CapabilityVoice); err != nil || allowed {
+		t.Fatalf("disabled line access = (%v, %v), want (false, nil); grant=%s", allowed, err, voiceGrant.ID)
 	}
 }
 
