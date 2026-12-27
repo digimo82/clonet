@@ -125,7 +125,7 @@ class GatewayWebSocketTransportTest {
     }
 
     private fun testListener(onConnect: () -> Unit = {}): GatewayManagedTransport.Listener =
-        object : GatewayWebSocketTransport.Listener {
+        object : GatewayManagedTransport.Listener {
             override fun onConnected() = onConnect()
             override fun onServerMessage(message: GatewayServerMessage) = Unit
             override fun onDisconnected(code: Int, reason: String) = Unit
