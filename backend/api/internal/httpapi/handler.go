@@ -32,6 +32,7 @@ type Handler struct {
 	devices    deviceRepository
 	lines      lineRepository
 	lineGrants lineGrantRepository
+	presence   presenceRepository
 }
 
 type response struct {
@@ -135,6 +136,9 @@ func newHandler(logger *slog.Logger, verifier identity.TokenVerifier, accounts i
 		}
 		h.mux.HandleFunc("POST /v1/device-enrollments/consume", h.consumeEnrollment)
 		h.mux.Handle("POST /v1/device/heartbeat", deviceMiddleware(devices, http.HandlerFunc(h.deviceHeartbeat)))
+		if h.presence != nil {
+			h.mux.Handle("GET /v1/device/ws", deviceMiddleware(devices, http.HandlerFunc(h.deviceWebSocket)))
+		}
 	}
 	return h
 }
