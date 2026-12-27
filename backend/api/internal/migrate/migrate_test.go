@@ -74,9 +74,9 @@ func TestApplyIsTransactionalAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(first) != 2 {
-		t.Fatalf("first Apply() returned %v; want two migrations", first)
-	}
+	if len(first) != 3 {
+		t.Fatalf("first Apply() returned %v; want three migrations", first)
+}
 	second, err := Apply(ctx, pool, migrationsDir)
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestApplyIsTransactionalAndIdempotent(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM clonet_schema_migrations`).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
-	if count != 2 {
-		t.Fatalf("migration ledger count = %d, want 2", count)
-	}
+	if count != 3 {
+		t.Fatalf("migration ledger count = %d, want 3", count)
+}
 }
