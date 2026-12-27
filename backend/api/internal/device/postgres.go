@@ -2,6 +2,7 @@ package device
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -95,7 +96,7 @@ func (r *PostgresRepository) Authenticate(ctx context.Context, credential string
 	device, err := scanDevice(r.pool.QueryRow(ctx,
 		`UPDATE devices SET last_seen_at = now()
 		 WHERE credential_hash = $1 AND revoked_at IS NULL
-		 RETURNING id::text, account_id::text, name, created_at, last_seen_at, revoked_at`,
+		 RETURNING id::text, account_id::text, name, created_at, last_seen_at, revoked_at, presence_state, reported_capabilities, presence_updated_at`,
 		digestBytes(credential)))
 	if err == nil {
 		return device, nil
@@ -128,7 +129,7 @@ func (r *PostgresRepository) RotateCredential(ctx context.Context, current strin
 		return "", fmt.Errorf("generate replacement credential: %w", err)
 	}
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE devices SET credential_hash = $1
+		`UPDATE devices SET credential_hash = $1, presence_state = 'offline', presence_session_id = NULL, presence_updated_at = now()
 		 WHERE credential_hash = $2 AND revoked_at IS NULL`,
 		digestBytes(replacement), digestBytes(current))
 	if err != nil {
@@ -155,7 +156,7 @@ func (r *PostgresRepository) RotateCredential(ctx context.Context, current strin
 
 func (r *PostgresRepository) Revoke(ctx context.Context, accountID, deviceID string) error {
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE devices SET revoked_at = COALESCE(revoked_at, now())
+		`UPDATE devices SET revoked_at = COALESCE(revoked_at, now()), presence_state = 'offline', presence_session_id = NULL, presence_updated_at = now()
 		 WHERE account_id = $1 AND id = $2`, strings.TrimSpace(accountID), deviceID)
 	if err != nil {
 		return fmt.Errorf("revoke device: %w", err)
@@ -168,7 +169,7 @@ func (r *PostgresRepository) Revoke(ctx context.Context, accountID, deviceID str
 
 func (r *PostgresRepository) Get(ctx context.Context, accountID, deviceID string) (Device, error) {
 	device, err := scanDevice(r.pool.QueryRow(ctx,
-		`SELECT id::text, account_id::text, name, created_at, last_seen_at, revoked_at
+		`SELECT id::text, account_id::text, name, created_at, last_seen_at, revoked_at, presence_state, reported_capabilities, presence_updated_at
 		 FROM devices WHERE account_id = $1 AND id = $2`,
 		strings.TrimSpace(accountID), deviceID))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -182,8 +183,10 @@ func (r *PostgresRepository) Get(ctx context.Context, accountID, deviceID string
 
 func scanDevice(row pgx.Row) (Device, error) {
 	var device Device
-	var lastSeen, revoked *time.Time
-	err := row.Scan(&device.ID, &device.AccountID, &device.Name, &device.CreatedAt, &lastSeen, &revoked)
+	var lastSeen, revoked, presenceUpdated *time.Time
+	var presenceState string
+	var reportJSON []byte
+	err := row.Scan(&device.ID, &device.AccountID, &device.Name, &device.CreatedAt, &lastSeen, &revoked, &presenceState, &reportJSON, &presenceUpdated)
 	if err != nil {
 		return Device{}, err
 	}
@@ -193,6 +196,11 @@ func scanDevice(row pgx.Row) (Device, error) {
 	if revoked != nil {
 		device.RevokedAt = *revoked
 	}
+	device.PresenceState = PresenceState(presenceState)
+	if err := json.Unmarshal(reportJSON, &device.ReportedCapabilities); err != nil {
+		return Device{}, fmt.Errorf("decode reported capabilities: %w", err)
+	}
+	device.PresenceUpdatedAt = presenceUpdated
 	return device, nil
 }
 
@@ -203,7 +211,7 @@ func digestBytes(value string) []byte {
 
 func (r *PostgresRepository) List(ctx context.Context, accountID string) ([]Device, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id::text, account_id::text, name, created_at, last_seen_at, revoked_at
+		`SELECT id::text, account_id::text, name, created_at, last_seen_at, revoked_at, presence_state, reported_capabilities, presence_updated_at
 		 FROM devices WHERE account_id = $1 ORDER BY created_at DESC, id`,
 		strings.TrimSpace(accountID))
 	if err != nil {
@@ -215,7 +223,10 @@ func (r *PostgresRepository) List(ctx context.Context, accountID string) ([]Devi
 	for rows.Next() {
 		var item Device
 		var lastSeen, revoked *time.Time
-		if err := rows.Scan(&item.ID, &item.AccountID, &item.Name, &item.CreatedAt, &lastSeen, &revoked); err != nil {
+		var presenceState string
+		var reportJSON []byte
+		var presenceUpdated *time.Time
+		if err := rows.Scan(&item.ID, &item.AccountID, &item.Name, &item.CreatedAt, &lastSeen, &revoked, &presenceState, &reportJSON, &presenceUpdated); err != nil {
 			return nil, fmt.Errorf("scan device: %w", err)
 		}
 		if lastSeen != nil {
@@ -224,6 +235,11 @@ func (r *PostgresRepository) List(ctx context.Context, accountID string) ([]Devi
 		if revoked != nil {
 			item.RevokedAt = *revoked
 		}
+		item.PresenceState = PresenceState(presenceState)
+		if err := json.Unmarshal(reportJSON, &item.ReportedCapabilities); err != nil {
+			return nil, fmt.Errorf("decode reported capabilities: %w", err)
+		}
+		item.PresenceUpdatedAt = presenceUpdated
 		devices = append(devices, item)
 	}
 	if err := rows.Err(); err != nil {
@@ -232,6 +248,35 @@ func (r *PostgresRepository) List(ctx context.Context, accountID string) ([]Devi
 	return devices, nil
 }
 
+func (r *PostgresRepository) MarkOnline(ctx context.Context, deviceID, sessionID string) error {
+	if strings.TrimSpace(deviceID) == "" || strings.TrimSpace(sessionID) == "" { return ErrInvalidInput }
+	tag, err := r.pool.Exec(ctx, `UPDATE devices SET presence_state = 'online', presence_session_id = $2::uuid, reported_capabilities = '{"sms":false,"voice":false,"data":false}'::jsonb, presence_updated_at = now(), last_seen_at = now() WHERE id::text = $1 AND revoked_at IS NULL`, strings.TrimSpace(deviceID), strings.TrimSpace(sessionID))
+	if err != nil { return fmt.Errorf("mark gateway online: %w", err) }
+	if tag.RowsAffected() == 0 { return ErrDeviceRevoked }
+	return nil
+}
+
+func (r *PostgresRepository) UpdateCapabilities(ctx context.Context, deviceID, sessionID string, report CapabilityReport) error {
+	encoded, err := json.Marshal(report)
+	if err != nil { return fmt.Errorf("encode capability report: %w", err) }
+	tag, err := r.pool.Exec(ctx, `UPDATE devices SET reported_capabilities = $3::jsonb, last_seen_at = now(), presence_updated_at = now() WHERE id::text = $1 AND presence_session_id = $2::uuid AND presence_state = 'online' AND revoked_at IS NULL`, strings.TrimSpace(deviceID), strings.TrimSpace(sessionID), encoded)
+	if err != nil { return fmt.Errorf("update gateway capabilities: %w", err) }
+	if tag.RowsAffected() == 0 { return ErrPresenceSessionLost }
+	return nil
+}
+
+func (r *PostgresRepository) TouchPresence(ctx context.Context, deviceID, sessionID string) error {
+	tag, err := r.pool.Exec(ctx, `UPDATE devices SET last_seen_at = now() WHERE id::text = $1 AND presence_session_id = $2::uuid AND presence_state = 'online' AND revoked_at IS NULL`, strings.TrimSpace(deviceID), strings.TrimSpace(sessionID))
+	if err != nil { return fmt.Errorf("touch gateway presence: %w", err) }
+	if tag.RowsAffected() == 0 { return ErrPresenceSessionLost }
+	return nil
+}
+
+func (r *PostgresRepository) MarkOffline(ctx context.Context, deviceID, sessionID string) error {
+	_, err := r.pool.Exec(ctx, `UPDATE devices SET presence_state = 'offline', presence_session_id = NULL, presence_updated_at = now() WHERE id::text = $1 AND presence_session_id = $2::uuid AND presence_state = 'online'`, strings.TrimSpace(deviceID), strings.TrimSpace(sessionID))
+	if err != nil { return fmt.Errorf("mark gateway offline: %w", err) }
+	return nil
+}
 func (r *PostgresRepository) CreateGrant(ctx context.Context, ownerAccountID, deviceID, granteeAccountID string, capability Capability) (SharingGrant, error) {
 	ownerAccountID = strings.TrimSpace(ownerAccountID)
 	granteeAccountID = strings.TrimSpace(granteeAccountID)

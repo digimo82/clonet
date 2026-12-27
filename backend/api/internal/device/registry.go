@@ -18,12 +18,26 @@ var (
 	ErrDeviceRevoked     = errors.New("device is revoked")
 	ErrNotFound          = errors.New("device not found")
 	ErrInvalidInput      = errors.New("invalid input")
+	ErrPresenceSessionLost = errors.New("gateway presence session is no longer active")
 )
 
 const (
 	DefaultEnrollmentTTL = 10 * time.Minute
 	MaxEnrollmentTTL     = 15 * time.Minute
 )
+
+type PresenceState string
+
+const (
+	PresenceOffline PresenceState = "offline"
+	PresenceOnline  PresenceState = "online"
+)
+
+type CapabilityReport struct {
+	SMS   bool `json:"sms"`
+	Voice bool `json:"voice"`
+	Data  bool `json:"data"`
+}
 
 type Device struct {
 	ID         string    `json:"id"`
@@ -32,6 +46,9 @@ type Device struct {
 	CreatedAt  time.Time `json:"created_at"`
 	LastSeenAt time.Time `json:"last_seen_at,omitempty"`
 	RevokedAt  time.Time `json:"revoked_at,omitempty"`
+	PresenceState PresenceState `json:"presence_state"`
+	ReportedCapabilities CapabilityReport `json:"reported_capabilities"`
+	PresenceUpdatedAt *time.Time `json:"presence_updated_at,omitempty"`
 }
 
 type enrollment struct {
@@ -101,7 +118,7 @@ func (r *Registry) Enroll(token, name string) (Device, string, error) {
 	delete(r.enrollments, key)
 
 	now := r.now().UTC()
-	device := Device{ID: deviceID, AccountID: record.accountID, Name: name, CreatedAt: now}
+	device := Device{ID: deviceID, AccountID: record.accountID, Name: name, CreatedAt: now, PresenceState: PresenceOffline}
 	r.devices[device.ID] = device
 	r.credentials[digest(credential)] = device.ID
 	return device, credential, nil
