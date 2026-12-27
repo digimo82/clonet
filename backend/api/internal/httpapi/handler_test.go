@@ -84,11 +84,15 @@ func (r *testDeviceRepository) List(_ context.Context, accountID string) ([]devi
 }
 
 func (r *testDeviceRepository) ListAccessible(_ context.Context, accountID string) ([]device.AccessibleDevice, error) {
- if r.accessible != nil { return append([]device.AccessibleDevice(nil),r.accessible...),nil }
- if accountID!=r.owner || r.item.ID=="" { return []device.AccessibleDevice{},nil }
- granted:=device.AccessCapabilities{SMS:true,Voice:true,Data:true}
- reported:=r.item.ReportedCapabilities
- return []device.AccessibleDevice{{Device:r.item,IsOwner:true,GrantedCapabilities:granted,AvailableCapabilities:device.AccessCapabilities{SMS:reported.SMS,Voice:reported.Voice,Data:reported.Data},Lines:[]device.AccessibleLine{}}},nil
+	if r.accessible != nil {
+		return append([]device.AccessibleDevice(nil), r.accessible...), nil
+	}
+	if accountID != r.owner || r.item.ID == "" {
+		return []device.AccessibleDevice{}, nil
+	}
+	granted := device.AccessCapabilities{SMS: true, Voice: true, Data: true}
+	reported := r.item.ReportedCapabilities
+	return []device.AccessibleDevice{{Device: r.item, IsOwner: true, GrantedCapabilities: granted, AvailableCapabilities: device.AccessCapabilities{SMS: reported.SMS, Voice: reported.Voice, Data: reported.Data}, Lines: []device.AccessibleLine{}}}, nil
 }
 
 func (r *testDeviceRepository) Revoke(_ context.Context, accountID, deviceID string) error {
@@ -634,16 +638,26 @@ func TestGatewayEnrollmentRejectsInvalidLifetimeAndUnknownFields(t *testing.T) {
 }
 
 func TestAccessibleGatewayListing(t *testing.T) {
- repo:=&testDeviceRepository{owner:"account-123",item:device.Device{ID:"gateway-1",AccountID:"account-123",Name:"Gateway",ReportedCapabilities:device.CapabilityReport{SMS:true,Data:true}}}
- handler:=NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard,nil)),testVerifier{},testAccounts{},repo)
- unauth:=httptest.NewRecorder()
- handler.ServeHTTP(unauth,httptest.NewRequest(http.MethodGet,"/v1/access/devices",nil))
- if unauth.Code!=http.StatusUnauthorized { t.Fatalf("unauthenticated status=%d",unauth.Code) }
- req:=httptest.NewRequest(http.MethodGet,"/v1/access/devices",nil); req.Header.Set("Authorization","Bearer valid-test-token")
- rec:=httptest.NewRecorder(); handler.ServeHTTP(rec,req)
- if rec.Code!=http.StatusOK { t.Fatalf("status=%d body=%s",rec.Code,rec.Body.String()) }
- if rec.Header().Get("Cache-Control")!="no-store" { t.Fatal("expected no-store response") }
- for _,part:=range []string{`"is_owner":true`,`"granted_capabilities":{"sms":true,"voice":true,"data":true}`,`"available_capabilities":{"sms":true,"voice":false,"data":true}`} {
-  if !strings.Contains(rec.Body.String(),part) { t.Fatalf("missing %s in %s",part,rec.Body.String()) }
- }
+	repo := &testDeviceRepository{owner: "account-123", item: device.Device{ID: "gateway-1", AccountID: "account-123", Name: "Gateway", ReportedCapabilities: device.CapabilityReport{SMS: true, Data: true}}}
+	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+	unauth := httptest.NewRecorder()
+	handler.ServeHTTP(unauth, httptest.NewRequest(http.MethodGet, "/v1/access/devices", nil))
+	if unauth.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated status=%d", unauth.Code)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/v1/access/devices", nil)
+	req.Header.Set("Authorization", "Bearer valid-test-token")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("expected no-store response")
+	}
+	for _, part := range []string{`"is_owner":true`, `"granted_capabilities":{"sms":true,"voice":true,"data":true}`, `"available_capabilities":{"sms":true,"voice":false,"data":true}`} {
+		if !strings.Contains(rec.Body.String(), part) {
+			t.Fatalf("missing %s in %s", part, rec.Body.String())
+		}
+	}
 }
