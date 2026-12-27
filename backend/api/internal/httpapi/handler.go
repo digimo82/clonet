@@ -30,6 +30,7 @@ type Handler struct {
 	logger  *slog.Logger
 	mux     *http.ServeMux
 	devices deviceRepository
+	lines   lineRepository
 }
 
 type response struct {
@@ -96,6 +97,9 @@ func newHandler(logger *slog.Logger, verifier identity.TokenVerifier, accounts i
 		logger = slog.Default()
 	}
 	h := &Handler{logger: logger, mux: http.NewServeMux(), devices: devices}
+	if lines, ok := devices.(lineRepository); ok {
+		h.lines = lines
+	}
 	h.mux.HandleFunc("GET /healthz", h.health)
 	h.mux.HandleFunc("GET /v1/meta", h.meta)
 
@@ -116,6 +120,11 @@ func newHandler(logger *slog.Logger, verifier identity.TokenVerifier, accounts i
 		owner("POST /v1/devices/{deviceID}/grants", h.createGrant)
 		owner("GET /v1/devices/{deviceID}/grants", h.listGrants)
 		owner("DELETE /v1/device-grants/{grantID}", h.revokeGrant)
+		if h.lines != nil {
+			owner("POST /v1/devices/{deviceID}/lines", h.createLine)
+			owner("GET /v1/devices/{deviceID}/lines", h.listLines)
+			owner("PATCH /v1/devices/{deviceID}/lines/{lineID}", h.updateLine)
+		}
 		h.mux.HandleFunc("POST /v1/device-enrollments/consume", h.consumeEnrollment)
 		h.mux.Handle("POST /v1/device/heartbeat", deviceMiddleware(devices, http.HandlerFunc(h.deviceHeartbeat)))
 	}
