@@ -24,6 +24,10 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.
 - [x] Add authenticated outbound WebSocket presence and capability reporting with session fencing; HTTP heartbeat remains available as a fallback.
 - [x] Publish the Gateway WebSocket v1 message contract and JSON Schema.
+- [x] Add a JVM-testable Kotlin core for protocol v1 messages, secure endpoint validation and bounded reconnect backoff.
+- [ ] Add Android WebSocket transport adapter and foreground service lifecycle.
+- [ ] Store device credentials using Android Keystore-backed storage and implement enrollment UX.
+- [ ] Add real Android capability probes with explicit permission and OS-version handling.
 **Exit gates:** no cross-account or cross-gateway access; disabled/revoked lines fail closed; stale WebSocket sessions cannot override current presence; capability reports are informational only; migrations/backups are tested; no subscriber identifiers or secrets in logs.
 
 ## Phase 2 — SMS vertical slice

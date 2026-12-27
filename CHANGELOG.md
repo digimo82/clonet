@@ -5,6 +5,10 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
+- Start a platform-neutral Kotlin Android Gateway core with strict Gateway Protocol v1 serialization and decoding.
+- Validate secure WebSocket endpoint configuration and keep device credentials exclusively in the Authorization header.
+- Add bounded exponential reconnect backoff with injectable jitter and deterministic JVM tests.
+- Add a dedicated Gradle/JDK 17 CI job for Android Gateway core tests.
 - Publish Gateway WebSocket v1 protocol documentation and JSON Schema for heartbeat and capability availability messages.
 - Add authenticated device-bearer WebSocket presence channel with heartbeat and capability availability reporting.
 - Persist gateway online/offline state and capability snapshots; fence stale sessions so an old disconnect cannot mark a newer connection offline.
@@ -20,7 +24,7 @@ All notable project changes are documented here. This project is in its foundati
 - Add PostgreSQL-backed, owner-authorized gateway sharing grants with independent SMS, voice and data capabilities, listing and revocation.
 - Add owner-only HTTP endpoints to create, list and revoke per-gateway access grants.
 - Add OIDC-protected owner routes to issue single-use gateway enrollment tokens and list, inspect and revoke owned devices.
-- Add public token-consumption endpoint that returns the gateway credential once with `Cache-Control: no-store`.
+- Add public token-consumption endpoint that returns the gateway credential once with Cache-Control: no-store.
 - Add separate device-bearer authentication and an authenticated gateway heartbeat endpoint.
 - Wire PostgreSQL device persistence into API startup when the complete database/OIDC configuration is present.
 - Add PostgreSQL-backed gateway device repository with hashed enrollment tokens and credentials.
@@ -35,7 +39,8 @@ All notable project changes are documented here. This project is in its foundati
 - Initial product specification, architecture, roadmap, security baseline, Go API skeleton and device identity core.
 
 ### Notes
-- PostgreSQL schema migrations are applied explicitly with `go run ./cmd/migrate`; API startup does not run SQL migrations.
+- Android Gateway work is currently a JVM-testable protocol/configuration/retry core, not a running Android app or connected agent. Android foreground service, WebSocket transport adapter, Keystore integration and device capability probes remain outstanding.
+- PostgreSQL schema migrations are applied explicitly with go run ./cmd/migrate; API startup does not run SQL migrations.
 - Gateway WebSocket presence and capability reporting are implemented; reported availability is informational and does not grant access.
 - Line inventory and owner-facing routes are implemented. Line-scoped grant creation/listing is implemented; revocation is available through the owner-scoped grant endpoint. Companion command-path enforcement remains outstanding.
 - Enrollment/device and gateway-sharing routes are wired; broader endpoint security tests, request rate limiting and abuse monitoring remain outstanding.
