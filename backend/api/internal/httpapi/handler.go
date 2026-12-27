@@ -105,6 +105,9 @@ func newHandler(logger *slog.Logger, verifier identity.TokenVerifier, accounts i
 	if grants, ok := devices.(lineGrantRepository); ok {
 		h.lineGrants = grants
 	}
+	if presence, ok := devices.(presenceRepository); ok {
+		h.presence = presence
+	}
 	h.mux.HandleFunc("GET /healthz", h.health)
 	h.mux.HandleFunc("GET /v1/meta", h.meta)
 

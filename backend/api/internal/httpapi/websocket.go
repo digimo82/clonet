@@ -90,6 +90,9 @@ func (h *Handler) deviceWebSocket(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(gatewayReadLimit)
 	_ = conn.SetReadDeadline(time.Now().Add(gatewayReadWait))
 	conn.SetPongHandler(func(string) error {
+		if err := h.presence.TouchPresence(r.Context(), item.ID, sessionID); err != nil {
+			return err
+		}
 		return conn.SetReadDeadline(time.Now().Add(gatewayReadWait))
 	})
 
