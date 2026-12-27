@@ -1,7 +1,8 @@
 plugins {
     id("com.android.application") version "8.7.3"
-    kotlin("android") version "2.0.21"
+    kotlin("android")
 }
+
 android {
     namespace = "net.clonet.gateway"
     compileSdk = 35
@@ -19,4 +20,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { buildConfig = false }
 }
-dependencies { implementation(project(":")) }
+
+dependencies {
+    implementation(project(":"))
+}
