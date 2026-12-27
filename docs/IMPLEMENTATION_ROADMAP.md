@@ -29,8 +29,8 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Add a lifecycle-independent reconnect supervisor with injectable scheduling, stale callback fencing and deterministic tests.
 - [x] Add an Android connected-device foreground service with persistent notification and explicit stop action.
 - [x] Store device credentials as AES-GCM ciphertext under a non-exportable Android Keystore key.
-- [ ] Implement authenticated enrollment API exchange and user-facing setup/onboarding UI.
-- [ ] Add notification permission onboarding for Android 13+.
+- [x] Add an Android setup Activity that consumes owner-issued one-time enrollment tokens over HTTPS and bootstraps the Gateway service.
+- [x] Add Android 13+ notification permission onboarding before service start.
 - [ ] Add real Android capability probes with explicit permission and OS-version handling.
 **Exit gates:** no cross-account or cross-gateway access; disabled/revoked lines fail closed; stale WebSocket sessions cannot override current presence; capability reports are informational only; migrations/backups are tested; no subscriber identifiers or secrets in logs.
 

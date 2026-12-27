@@ -5,6 +5,11 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
+- Add an Android Gateway setup Activity for owner-issued one-time enrollment tokens.
+- Add HTTPS enrollment exchange against POST /v1/device-enrollments/consume; disable redirects and automatic retries, and do not cache or log enrollment secrets.
+- Derive the secure WSS presence endpoint from the HTTPS API origin and validate local-only plaintext development endpoints.
+- Add JVM tests for enrollment endpoint derivation and rejection of insecure or ambiguous API origins.
+- Request Android 13+ notification permission before starting the persistent Gateway foreground service.
 - Add an Android application module with a non-exported connected-device foreground service and persistent connection notification.
 - Add Android Keystore-backed AES-256-GCM credential storage; device bearer credentials are not passed in Intents, URLs, notifications or logs.
 - Add a provisioning boundary that validates secure endpoint configuration, persists the endpoint, stores the credential and starts the Gateway foreground service.
@@ -23,19 +28,17 @@ All notable project changes are documented here. This project is in its foundati
 - Add migration 0004 for gateway presence and validated capability report state.
 - Add OIDC-protected owner routes to create, list and activate/disable SIM/eSIM line inventory.
 - Add owner-authenticated creation and listing of line-scoped capability grants; keep line grants separate from gateway-wide authorization.
-- Add PostgreSQL SIM/eSIM line inventory with opaque UUIDs, gateway ownership constraints, active/disabled lifecycle and owner-scoped repository operations.
-- Add line-level capability authorization that combines gateway-wide grants with line state and fails closed for disabled lines.
-- Add PostgreSQL integration coverage for line creation, listing, cross-owner isolation, capability checks and disable behavior.
-- Add migration 0003 for line inventory and optional line-scoped grant relation.
-- Add an explicit PostgreSQL migration CLI with ordered up-migrations, transactional application, advisory locking and an idempotent migration ledger.
-- Add PostgreSQL integration coverage for migration ordering and repeat-run idempotency.
-- Add PostgreSQL-backed, owner-authorized gateway sharing grants with independent SMS, voice and data capabilities.
+- Add PostgreSQL SIM/eSIM line inventory with opaque UUIDs, gateway ownership constraints and active/disabled lifecycle.
+- Add line-level capability authorization and owner-facing line inventory routes.
+- Add an explicit PostgreSQL migration CLI with transactional migrations, advisory locking and an idempotent migration ledger.
+- Add PostgreSQL-backed, owner-authorized gateway sharing grants for independent SMS, voice and data capabilities.
 - Initial product specification, architecture, roadmap, security baseline, Go API skeleton and device identity core.
 
 ### Notes
-- The Android application module is an early service-capable shell; enrollment UI, runtime capability probes and physical-device validation are not implemented.
+- The Android application includes an initial setup/enrollment screen and service bootstrap; physical-device and deployed-API validation remain outstanding.
 - Android app backup is disabled because the credential encryption key is device-bound.
+- Gateway service currently reports all capabilities as unavailable. SMS, voice and data command handlers are not implemented.
 - PostgreSQL schema migrations are applied explicitly with go run ./cmd/migrate; API startup does not run SQL migrations.
-- Gateway WebSocket presence and capability reporting are implemented; reported availability is informational only and does not grant access.
+- Gateway presence and capability reporting are informational only and do not grant access.
 - Line inventory and owner-facing routes are implemented. Companion command-path enforcement remains outstanding.
 - SMS, voice, data tunnelling and eSIM provisioning are not implemented.
