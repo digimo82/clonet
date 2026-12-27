@@ -8,12 +8,13 @@ This module starts with a platform-neutral Kotlin core so protocol and transport
 - OkHttp WebSocket transport using the device credential only in the Authorization header.
 - Automatic WebSocket pong handling and a 25-second client ping interval.
 - Initial capability snapshot after connection, plus explicit heartbeat and capability-report methods.
+- Lifecycle-independent reconnect supervisor with bounded exponential backoff, stale-callback fencing and deterministic scheduler tests.
 - WebSocket handshake and message tests using MockWebServer.
-- WSS endpoint validation and bounded exponential reconnect-delay policy with deterministic tests.
+- WSS endpoint validation and bounded exponential reconnect-delay policy with deterministic JVM tests.
 
 ## Not implemented yet
 
-This is not yet an Android application or a lifecycle-managed Gateway agent. The Android foreground service, reconnect supervisor, Android Keystore credential provider, enrollment UX and real device capability probes are subsequent steps. No SMS, voice or data operations are exposed by this module.
+This is not yet an Android application or a lifecycle-managed Gateway agent. Android foreground service, Android Keystore credential provider, enrollment UX and real device capability probes are subsequent steps. No SMS, voice or data operations are exposed by this module.
 
 ## Verify
 
