@@ -33,7 +33,12 @@ class GatewayForegroundService : Service() {
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
-            ACTION_START, null -> startGateway()
+            ACTION_START -> {
+                supervisor?.close()
+                supervisor = null
+                startGateway()
+            }
+            null -> startGateway()
             else -> stopSelf(startId)
         }
         return START_STICKY

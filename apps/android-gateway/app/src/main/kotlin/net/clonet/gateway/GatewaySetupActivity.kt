@@ -22,8 +22,10 @@ class GatewaySetupActivity : Activity() {
     private lateinit var enrollmentTokenInput: EditText
     private lateinit var deviceNameInput: EditText
     private lateinit var enrollButton: Button
+    private lateinit var startSavedButton: Button
     private lateinit var statusText: TextView
     private var pendingEnrollment: PendingEnrollment? = null
+    private var pendingStartSaved = false
     private var enrollmentCall: okhttp3.Call? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +71,12 @@ class GatewaySetupActivity : Activity() {
             setOnClickListener { requestNotificationPermissionOrEnroll() }
         }
         screen.addView(enrollButton)
+        startSavedButton = Button(this).apply {
+            text = "Start saved Gateway"
+            visibility = if (GatewayServiceController.hasStoredGateway(this@GatewaySetupActivity)) View.VISIBLE else View.GONE
+            setOnClickListener { requestNotificationPermissionOrStartSaved() }
+        }
+        screen.addView(startSavedButton)
         statusText = TextView(this).apply {
             text = "The enrollment token is single-use and expires. Keep it private."
             textSize = 13f
@@ -92,6 +100,7 @@ class GatewaySetupActivity : Activity() {
     }
 
     private fun requestNotificationPermissionOrEnroll() {
+        pendingStartSaved = false
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -104,6 +113,28 @@ class GatewaySetupActivity : Activity() {
         beginEnrollment()
     }
 
+    private fun requestNotificationPermissionOrStartSaved() {
+        pendingStartSaved = true
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION_REQUEST)
+            statusText.text = "Allow notifications so the persistent gateway connection status remains visible."
+            return
+        }
+        startSavedGateway()
+    }
+
+    private fun startSavedGateway() {
+        pendingStartSaved = false
+        try {
+            GatewayServiceController.start(this)
+            statusText.text = "Saved Gateway connection is starting."
+        } catch (_: Exception) {
+            statusText.text = "Could not start the saved Gateway. Check Android foreground-service permissions."
+        }
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -112,9 +143,10 @@ class GatewaySetupActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != NOTIFICATION_PERMISSION_REQUEST) return
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            beginEnrollment()
+            if (pendingStartSaved) startSavedGateway() else beginEnrollment()
         } else {
             pendingEnrollment = null
+            pendingStartSaved = false
             statusText.text = "Notification permission is required before starting the persistent gateway service."
         }
     }
@@ -151,6 +183,7 @@ class GatewaySetupActivity : Activity() {
                             GatewayServiceController.provisionAndStart(this, input.config.websocketEndpoint, enrolled.credential)
                             enrollmentTokenInput.text.clear()
                             statusText.text = "Gateway enrolled. Secure connection is starting."
+                            startSavedButton.visibility = View.VISIBLE
                         } catch (_: Exception) {
                             statusText.text = "Enrollment succeeded, but the gateway service could not start. Reopen setup and retry."
                         }

@@ -5,7 +5,7 @@ import android.content.Intent
 import net.clonet.gateway.core.GatewayConnectionConfig
 import java.net.URI
 
-/** Provisioning boundary for a future enrollment flow. The secret is never placed in an Intent. */
+/** Provisioning boundary for enrollment. Device credentials are never placed in Intents. */
 object GatewayServiceController {
     private const val PREFERENCES_NAME = "clonet_gateway_service"
     private const val ENDPOINT_KEY = "gateway_endpoint"
@@ -18,9 +18,26 @@ object GatewayServiceController {
                 .edit().putString(ENDPOINT_KEY, endpoint.toASCIIString()).commit(),
         ) { "Unable to save gateway endpoint" }
         GatewayCredentialStore(appContext).store(deviceCredential)
+        start(appContext)
+    }
+
+    fun start(context: Context) {
+        val appContext = context.applicationContext
         appContext.startForegroundService(
             Intent(appContext, GatewayForegroundService::class.java).setAction(GatewayForegroundService.ACTION_START),
         )
+    }
+
+    fun hasStoredGateway(context: Context): Boolean {
+        val appContext = context.applicationContext
+        val endpoint = endpoint(appContext) ?: return false
+        return try {
+            val credential = GatewayCredentialStore(appContext).read() ?: return false
+            GatewayConnectionConfig(endpoint, credential)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun stop(context: Context) {

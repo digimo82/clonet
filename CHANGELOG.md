@@ -6,6 +6,7 @@ All notable project changes are documented here. This project is in its foundati
 
 ### Added
 - Add an Android Gateway setup Activity for owner-issued one-time enrollment tokens.
+- Add a Start saved Gateway action so an enrolled device can reconnect after the foreground service is stopped without consuming another token.
 - Add HTTPS enrollment exchange against POST /v1/device-enrollments/consume; disable redirects and automatic retries, and do not cache or log enrollment secrets.
 - Derive the secure WSS presence endpoint from the HTTPS API origin and validate local-only plaintext development endpoints.
 - Add JVM tests for enrollment endpoint derivation and rejection of insecure or ambiguous API origins.
