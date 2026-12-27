@@ -36,14 +36,16 @@ Gateways initiate outbound connections; no inbound customer-network port should 
 Begin as a modular backend, not premature microservices. Split deployables only when scaling, isolation or ownership warrants it.
 
 ## Authorization and line scope
-The PostgreSQL line inventory binds each line to the same owner and gateway through a composite foreign key. Line capability evaluation requires an active, non-revoked gateway, active owner and grantee accounts, an active line, and a matching capability grant. Existing gateway-wide grants can authorize active lines; the schema also reserves an optional line-specific grant relation. Line-specific grant management and command-path enforcement are not yet exposed.
+The PostgreSQL line inventory binds each line to the same owner and gateway through a composite foreign key. Line capability evaluation requires an active, non-revoked gateway, active owner and grantee accounts, an active line, and a matching capability grant. Existing gateway-wide grants can authorize active lines; the schema also reserves an optional line-specific grant relation. Line-specific grant creation and listing are exposed through owner-authenticated routes; grant revocation uses the existing owner-scoped grant revocation endpoint. Companion command-path enforcement remains outstanding.
 
 ## Initial control-plane API
 - `POST /v1/devices/enrollments` — OIDC-authenticated owner issues a short-lived single-use enrollment token.
 - `POST /v1/device-enrollments/consume` — gateway consumes token and receives credential once.
 - `GET /v1/devices`, `GET /v1/devices/{deviceID}`, `DELETE /v1/devices/{deviceID}` — account-scoped gateway management.
 - `POST /v1/device/heartbeat` — device-bearer-authenticated heartbeat.
-- `POST/GET /v1/devices/{deviceID}/grants`, `DELETE /v1/device-grants/{grantID}` — owner-managed gateway capability grants.\n- `POST/GET /v1/devices/{deviceID}/lines`, `PATCH /v1/devices/{deviceID}/lines/{lineID}` — owner-managed line inventory and active/disabled lifecycle.
+- `POST/GET /v1/devices/{deviceID}/grants`, `DELETE /v1/device-grants/{grantID}` — owner-managed gateway and line-scoped capability grant revocation.
+- `POST/GET /v1/devices/{deviceID}/lines`, `PATCH /v1/devices/{deviceID}/lines/{lineID}` — owner-managed line inventory and active/disabled lifecycle.
+- `POST/GET /v1/devices/{deviceID}/lines/{lineID}/grants` — create and list capability grants scoped to one line.
 
 These are control-plane foundations, not production-ready telephony features. SMS, voice, data tunnelling, eSIM provisioning, companion clients, WebSocket presence and operational security gates remain outstanding.
 

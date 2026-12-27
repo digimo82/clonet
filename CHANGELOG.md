@@ -5,7 +5,9 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
-- Add OIDC-protected owner routes to create, list and activate/disable SIM/eSIM line inventory.\n- Add PostgreSQL SIM/eSIM line inventory with opaque UUIDs, gateway ownership constraints, active/disabled lifecycle and owner-scoped repository operations.
+- Add OIDC-protected owner routes to create, list and activate/disable SIM/eSIM line inventory.
+- Add owner-authenticated creation and listing of line-scoped capability grants; keep line grants separate from gateway-wide authorization.
+- Add PostgreSQL SIM/eSIM line inventory with opaque UUIDs, gateway ownership constraints, active/disabled lifecycle and owner-scoped repository operations.
 - Add line-level capability evaluation that combines gateway-wide grants with line state and fails closed for disabled lines.
 - Add PostgreSQL integration coverage for line creation, listing, cross-owner isolation, capability checks and disable behavior.
 - Add migration 0003 for line inventory and optional line-scoped grant relation.
@@ -30,7 +32,7 @@ All notable project changes are documented here. This project is in its foundati
 
 ### Notes
 - PostgreSQL schema migrations are applied explicitly with `go run ./cmd/migrate`; API startup does not run SQL migrations.
-- Line inventory persistence and owner-facing HTTP routes are implemented; line-scoped grant management and command-path enforcement remain outstanding.
+- Line inventory and owner-facing routes are implemented. Line-scoped grant creation/listing is implemented; revocation is available through the owner-scoped grant endpoint. Companion command-path enforcement remains outstanding.
 - Enrollment/device and gateway-sharing routes are wired; broader endpoint security tests, request rate limiting and abuse monitoring remain outstanding.
-- Gateway grants remain usable across active lines; line-specific grants are supported by the new schema relation but not yet exposed through the API.
+- Gateway-wide grants can authorize active lines; line-scoped grants authorize only the selected active line. A line-scoped grant does not grant gateway-wide access.
 - SMS, voice, data tunnelling and eSIM provisioning are not implemented.
