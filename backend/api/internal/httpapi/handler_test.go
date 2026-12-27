@@ -543,3 +543,83 @@ func TestSharingGrantRoutesRequireOwnerAuthentication(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
 	}
 }
+
+func TestOwnerCanIssueAndConsumeGatewayEnrollment(t *testing.T) {
+	repo := &testDeviceRepository{owner: "account-123"}
+	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+
+	issue := httptest.NewRequest(http.MethodPost, "/v1/devices/enrollments", strings.NewReader(`{"ttl_seconds":300}`))
+	issue.Header.Set("Authorization", "Bearer valid-test-token")
+	issueRec := httptest.NewRecorder()
+	handler.ServeHTTP(issueRec, issue)
+	if issueRec.Code != http.StatusCreated {
+		t.Fatalf("issue enrollment status = %d, body=%s", issueRec.Code, issueRec.Body.String())
+	}
+	if got := issueRec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("issue enrollment Cache-Control = %q, want no-store", got)
+	}
+	var issued enrollmentResponse
+	if err := json.Unmarshal(issueRec.Body.Bytes(), &issued); err != nil {
+		t.Fatal(err)
+	}
+	if issued.Token == "" || issued.ExpiresAt.IsZero() {
+		t.Fatalf("incomplete enrollment response: %+v", issued)
+	}
+
+	consume := httptest.NewRequest(http.MethodPost, "/v1/device-enrollments/consume",
+		strings.NewReader(`{"token":"`+issued.Token+`","name":"Living room gateway"}`))
+	consumeRec := httptest.NewRecorder()
+	handler.ServeHTTP(consumeRec, consume)
+	if consumeRec.Code != http.StatusCreated {
+		t.Fatalf("consume enrollment status = %d, body=%s", consumeRec.Code, consumeRec.Body.String())
+	}
+	if got := consumeRec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("consume enrollment Cache-Control = %q, want no-store", got)
+	}
+	var enrolled enrolledDeviceResponse
+	if err := json.Unmarshal(consumeRec.Body.Bytes(), &enrolled); err != nil {
+		t.Fatal(err)
+	}
+	if enrolled.ID != "gateway-1" || enrolled.Name != "Living room gateway" || enrolled.Credential == "" {
+		t.Fatalf("incomplete enrolled device response: %+v", enrolled)
+	}
+}
+
+func TestGatewayEnrollmentIssuanceRequiresOwnerAuthentication(t *testing.T) {
+	repo := &testDeviceRepository{owner: "account-123"}
+	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/devices/enrollments", strings.NewReader(`{}`)))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+	}
+	if repo.token != "" {
+		t.Fatal("unauthenticated request issued an enrollment token")
+	}
+}
+
+func TestGatewayEnrollmentRejectsInvalidLifetimeAndUnknownFields(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+	}{
+		{name: "invalid lifetime", body: `{"ttl_seconds":-1}`},
+		{name: "unknown field", body: `{"ttl_seconds":300,"account_id":"attacker"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &testDeviceRepository{owner: "account-123"}
+			handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
+			req := httptest.NewRequest(http.MethodPost, "/v1/devices/enrollments", strings.NewReader(tt.body))
+			req.Header.Set("Authorization", "Bearer valid-test-token")
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusBadRequest, rec.Body.String())
+			}
+			if repo.token != "" {
+				t.Fatal("invalid request issued an enrollment token")
+			}
+		})
+	}
+}
