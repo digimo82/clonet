@@ -1,17 +1,20 @@
 # CLONET Android Gateway
 
-This directory starts with a platform-neutral Kotlin core so protocol and retry behavior can be tested on the JVM before Android services and device APIs are introduced.
+This module starts with a platform-neutral Kotlin core so protocol and transport behavior can be tested on the JVM before Android services and device APIs are introduced.
 
 ## Current scope
 
 - Strict Gateway Protocol v1 client-message encoding and server-message decoding.
-- WebSocket endpoint and bearer-header validation.
-- Bounded exponential reconnect delay with injectable jitter for deterministic tests.
+- OkHttp WebSocket transport using the device credential only in the Authorization header.
+- Automatic WebSocket pong handling and a 25-second client ping interval.
+- Initial capability snapshot after connection, plus explicit heartbeat and capability-report methods.
+- WebSocket handshake and message tests using MockWebServer.
+- WSS endpoint validation and bounded exponential reconnect-delay policy with deterministic tests.
 
 ## Not implemented yet
 
-This is not yet an Android application or a connected WebSocket agent. The Android foreground service, actual WebSocket adapter, Android Keystore credential provider, lifecycle integration and device capability probes are subsequent steps. No SMS, voice or data operations are exposed by this core.
+This is not yet an Android application or a lifecycle-managed Gateway agent. The Android foreground service, reconnect supervisor, Android Keystore credential provider, enrollment UX and real device capability probes are subsequent steps. No SMS, voice or data operations are exposed by this module.
 
 ## Verify
 
-From this directory, run gradle test. CI runs the same Gradle test task with JDK 17.
+From this directory, run `gradle test`. CI runs the same Gradle test task with JDK 17.

@@ -1,6 +1,6 @@
 # CLONET Technical Architecture
 
-**Status:** Proposed baseline v0.3
+**Status:** Proposed baseline v0.4
 
 ## System context
 ```text
@@ -27,7 +27,7 @@ Gateways initiate outbound connections; no inbound customer-network port should 
 - Device registry: enrollment, metadata, capability snapshot and last-seen.
 - Line inventory: opaque line IDs, gateway association, physical-SIM/eSIM kind and enabled/disabled lifecycle. Do not persist IMSI, ICCID, authentication keys or activation secrets in this inventory.
 - Signalling: authenticated device-bearer WebSocket channel, heartbeat, capability availability reporting and reconnect/session fencing.
-- Android Gateway core: platform-neutral Kotlin protocol codec, secure endpoint configuration and bounded reconnect policy. Android transport/service integration is deliberately separate and not yet implemented.
+- Android Gateway core: platform-neutral Kotlin protocol codec, secure endpoint configuration, bounded reconnect policy and OkHttp WebSocket transport. The transport sends its initial capability snapshot after connection, exposes heartbeat/report methods and uses OkHttp ping/pong support. Android service lifecycle and reconnect supervision are separate and not yet implemented.
 - Messaging: SMS command/event routing, idempotency and delivery state.
 - Telephony: future call setup/session coordination.
 - Network: future tunnel policy and lifecycle.
