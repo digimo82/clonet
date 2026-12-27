@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "foundation/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-checks:
+    name: Repository sanity checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check dashboard JavaScript syntax
+        run: |
+          node --check apps/admin-dashboard/config.js
+          node --check apps/admin-dashboard/app.js
+      - name: Check required documentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in README.md CHANGELOG.md docs/PRODUCT_SPEC.md docs/TECHNICAL_ARCHITECTURE.md docs/IMPLEMENTATION_ROADMAP.md docs/SECURITY.md; do
+            test -s "$file" || { echo "::error::Missing or empty required file: $file"; exit 1; }
+          done
+      - name: Check repository layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in apps/android-gateway apps/android-companion apps/ios-companion apps/admin-dashboard backend/api hardware protocols infrastructure docs tests; do
+            test -d "$dir" || { echo "::error::Missing directory: $dir"; exit 1; }
+          done
+      - name: Check for accidental secret patterns
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -RInE --exclude-dir=.git --exclude='*.md' '(-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9_]{30,})' .; then
+            echo "::error::Potential secret material detected."
+            exit 1
+          fi
+      - name: Check whitespace errors
+        run: git diff --check
+
+  go-api:
+    name: Go API tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: clonet
+          POSTGRES_PASSWORD: clonet-test-only
+          POSTGRES_DB: clonet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U clonet -d clonet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      CLONET_TEST_DATABASE_URL: postgres://clonet:clonet-test-only@localhost:5432/clonet_test?sslmode=disable
+    defaults:
+      run:
+        working-directory: backend/api
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+          cache: true
+          cache-dependency-path: backend/api/go.mod
+      - name: Verify module graph
+        run: go mod tidy -diff
+      - name: Verify formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          files="$(gofmt -l .)"
+          if [ -n "$files" ]; then echo "$files"; exit 1; fi
+      - name: Run tests
+        run: go test -race ./...
+      - name: Build API
+        run: go build ./cmd/server
+
+  android-gateway:
+    name: Android Gateway core and app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Run Kotlin core tests and build Android app
+        run: gradle -p apps/android-gateway :test :app:assembleDebug

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; base-uri 'none'; form-action 'self'; object-src 'none'">
+  <title>CLONET — Owner Console</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="CLONET home"><span class="brand-mark">C</span><span>CLONET</span></a>
+      <div class="top-actions"><span id="session-label" class="muted">Not signed in</span><button id="sign-in" class="button primary">Sign in</button><button id="sign-out" class="button quiet hidden">Sign out</button></div>
+    </header>
+    <main>
+      <section class="hero">
+        <div><p class="eyebrow">OWNER CONSOLE / PRIVATE BETA</p><h1>Your line.<br><span>Under your control.</span></h1><p class="lede">Enroll a trusted Gateway, monitor its connection and decide exactly who can access each capability.</p></div>
+        <div class="hero-art" aria-hidden="true"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="phone"><div class="phone-screen"><i></i><b></b><b></b><b></b><small>CLONET</small></div></div><div class="signal">•••</div></div>
+      </section>
+      <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
+      <section id="signed-out" class="panel signin-panel"><div class="panel-icon">↗</div><div><h2>Sign in to your owner account</h2><p>Registration is handled by the configured identity provider. Creating an account does not grant access to any Gateway.</p></div><button id="sign-in-main" class="button primary">Continue securely <span>↗</span></button></section>
+      <section id="workspace" class="hidden">
+        <div class="section-heading"><div><p class="eyebrow">YOUR ACCOUNT</p><h2>Gateway overview</h2></div><span id="account-id" class="account-id"></span></div>
+        <div class="stats">
+          <article class="stat-card"><span>REGISTERED GATEWAYS</span><strong id="device-count">—</strong><small>Owned by this account</small></article>
+          <article class="stat-card"><span>ONLINE</span><strong id="online-count">—</strong><small>Presence lease is current</small></article>
+          <article class="stat-card"><span>AVAILABLE CAPABILITIES</span><strong id="capability-count">—</strong><small>Reported by Gateway; not a permission grant</small></article>
+        </div>
+        <div class="section-heading device-heading"><div><p class="eyebrow">TRUSTED HARDWARE</p><h2>Your Gateways</h2></div><button id="refresh" class="button quiet">↻ Refresh</button></div>
+        <div id="devices" class="device-list"><div class="empty">Loading your devices…</div></div>
+        <section class="panel enrollment-panel">
+          <div class="enroll-copy"><p class="eyebrow">ADD A DEVICE</p><h2>Connect a new Gateway</h2><p>Create a short-lived, single-use enrollment token. Enter it in the CLONET Gateway app on the phone that holds your SIM.</p><ul><li>Token expires automatically</li><li>Can be consumed only once</li><li>Only a signed-in owner can create it</li></ul></div>
+          <div class="enroll-action"><label for="token-ttl">Token lifetime</label><select id="token-ttl"><option value="300">5 minutes</option><option value="600" selected>10 minutes</option><option value="900">15 minutes</option></select><button id="create-token" class="button primary full">Generate enrollment token</button><div id="token-result" class="token-result hidden"><span class="eyebrow">SHOW THIS TOKEN ONLY TO YOUR GATEWAY</span><code id="token-value"></code><button id="copy-token" class="button quiet full">Copy token</button><p id="token-expiry" class="muted"></p><p class="security-note">This token is displayed once and is not stored by the dashboard after you leave this page.</p></div></div>
+        </section>
+        <footer><span>CLONET OWNER CONSOLE</span><span>SMS · VOICE · DATA — separately controlled</span></footer>
+      </section>
+    </main>
+  </div>
+  <dialog id="line-dialog" class="dialog"><form method="dialog" id="line-form"><div class="dialog-head"><div><p class="eyebrow">GATEWAY INVENTORY</p><h2 id="line-dialog-title">Manage SIM lines</h2></div><button class="icon-button" value="cancel" aria-label="Close">×</button></div><input type="hidden" id="line-device-id"><div class="form-row"><label for="line-label">Line label</label><input id="line-label" maxlength="80" placeholder="e.g. Personal line" required></div><div class="form-row"><label for="line-kind">SIM type</label><select id="line-kind"><option value="physical_sim">Physical SIM</option><option value="esim">eSIM</option></select></div><button id="add-line" type="button" class="button primary full">Add line</button><div id="line-items" class="line-items"></div></form></dialog>
+</body>
+</html>
