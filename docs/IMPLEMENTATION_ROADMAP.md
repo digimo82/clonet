@@ -22,8 +22,8 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Revoke line-scoped grants through the existing owner-scoped grant revocation endpoint.
 - [ ] Enforce line-scoped grants in companion command paths.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.
-- [ ] Add authenticated outbound WebSocket presence and capability reporting (HTTP heartbeat remains interim).
-**Exit gates:** no cross-account or cross-gateway access; disabled/revoked lines fail closed; migrations/backups are tested; no subscriber identifiers or secrets in logs.
+- [x] Add authenticated outbound WebSocket presence and capability reporting with session fencing; HTTP heartbeat remains available as a fallback.
+**Exit gates:** no cross-account or cross-gateway access; disabled/revoked lines fail closed; stale WebSocket sessions cannot override current presence; capability reports are informational only; migrations/backups are tested; no subscriber identifiers or secrets in logs.
 
 ## Phase 2 — SMS vertical slice
 Select and document Android/device/carrier matrix; validate platform roles and permissions; inbound/outbound SMS prototype; event IDs, idempotency, bounded retries and delivery states; privacy-safe delivery to authorized companion.

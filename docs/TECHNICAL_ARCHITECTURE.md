@@ -18,7 +18,7 @@ Cellular modem + physical SIM or eUICC
 Mobile network
 ```
 
-Gateways initiate outbound connections; no inbound customer-network port should be required by default. A live socket is not authorization: every operation is separately authenticated and authorized.
+Gateways initiate outbound connections; no inbound customer-network port should be required by default. A live socket is not authorization: every operation is separately authenticated and authorized. Reported gateway capabilities describe availability only; they never grant user access or bypass owner-issued grants.
 
 ## Logical components
 - API edge: HTTPS REST for account, device and control-plane operations.
@@ -26,7 +26,7 @@ Gateways initiate outbound connections; no inbound customer-network port should 
 - Authorization: per-account, user, gateway, line and capability policy.
 - Device registry: enrollment, metadata, capability snapshot and last-seen.
 - Line inventory: opaque line IDs, gateway association, physical-SIM/eSIM kind and enabled/disabled lifecycle. Do not persist IMSI, ICCID, authentication keys or activation secrets in this inventory.
-- Signalling: persistent WebSocket channel and request correlation.
+- Signalling: authenticated device-bearer WebSocket channel, heartbeat, capability availability reporting and reconnect/session fencing.
 - Messaging: SMS command/event routing, idempotency and delivery state.
 - Telephony: future call setup/session coordination.
 - Network: future tunnel policy and lifecycle.
@@ -42,7 +42,7 @@ The PostgreSQL line inventory binds each line to the same owner and gateway thro
 - `POST /v1/devices/enrollments` — OIDC-authenticated owner issues a short-lived single-use enrollment token.
 - `POST /v1/device-enrollments/consume` — gateway consumes token and receives credential once.
 - `GET /v1/devices`, `GET /v1/devices/{deviceID}`, `DELETE /v1/devices/{deviceID}` — account-scoped gateway management.
-- `POST /v1/device/heartbeat` — device-bearer-authenticated heartbeat.
+- `POST /v1/device/heartbeat` — device-bearer-authenticated heartbeat fallback.\n- `GET /v1/device/ws` — device-bearer-authenticated persistent WebSocket for heartbeat and capability availability reports.
 - `POST/GET /v1/devices/{deviceID}/grants`, `DELETE /v1/device-grants/{grantID}` — owner-managed gateway and line-scoped capability grant revocation.
 - `POST/GET /v1/devices/{deviceID}/lines`, `PATCH /v1/devices/{deviceID}/lines/{lineID}` — owner-managed line inventory and active/disabled lifecycle.
 - `POST/GET /v1/devices/{deviceID}/lines/{lineID}/grants` — create and list capability grants scoped to one line.

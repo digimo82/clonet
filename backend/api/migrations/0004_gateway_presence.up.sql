@@ -11,8 +11,11 @@ ALTER TABLE devices
     ),
     ADD CONSTRAINT devices_reported_capabilities_shape CHECK (
         jsonb_typeof(reported_capabilities) = 'object'
+        AND reported_capabilities ? 'sms'
         AND jsonb_typeof(reported_capabilities->'sms') = 'boolean'
+        AND reported_capabilities ? 'voice'
         AND jsonb_typeof(reported_capabilities->'voice') = 'boolean'
+        AND reported_capabilities ? 'data'
         AND jsonb_typeof(reported_capabilities->'data') = 'boolean'
         AND (reported_capabilities - 'sms' - 'voice' - 'data') = '{}'::jsonb
     );
