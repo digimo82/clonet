@@ -72,6 +72,21 @@ func integrationRepository(t *testing.T) (*PostgresRepository, *pgxpool.Pool, st
 		admin.Close()
 		t.Fatalf("apply sharing migration: %v", err)
 	}
+
+	lineMigrationPath := filepath.Join("..", "..", "migrations", "0003_device_lines.up.sql")
+	lineMigration, err := os.ReadFile(lineMigrationPath)
+	if err != nil {
+		pool.Close()
+		_, _ = admin.Exec(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		admin.Close()
+		t.Fatalf("read line migration: %v", err)
+	}
+	if _, err := pool.Exec(ctx, string(lineMigration)); err != nil {
+		pool.Close()
+		_, _ = admin.Exec(ctx, `DROP SCHEMA "`+schema+`" CASCADE`)
+		admin.Close()
+		t.Fatalf("apply line migration: %v", err)
+	}
 	t.Cleanup(func() {
 		pool.Close()
 		dropCtx, dropCancel := context.WithTimeout(context.Background(), 10*time.Second)

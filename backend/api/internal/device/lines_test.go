@@ -11,13 +11,6 @@ import (
 
 func TestPostgresLineScopedGrantIsolation(t *testing.T) {
 	repo, pool, _ := integrationRepository(t)
-	migration, err := os.ReadFile(filepath.Join("..", "..", "migrations", "0003_device_lines.up.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(context.Background(), string(migration)); err != nil {
-		t.Fatalf("apply line migration: %v", err)
-	}
 	ctx := context.Background()
 	owner := createTestAccount(t, pool)
 	grantee := createTestAccount(t, pool)
@@ -45,6 +38,9 @@ func TestPostgresLineScopedGrantIsolation(t *testing.T) {
 	if grant.LineID == nil || *grant.LineID != lineB.ID {
 		t.Fatalf("grant line_id = %v, want %s", grant.LineID, lineB.ID)
 	}
+	if allowed, err := repo.HasCapability(ctx, grantee, gateway.ID, CapabilitySMS); err != nil || allowed {
+		t.Fatalf("line-scoped grant leaked to gateway-wide capability: (%v, %v)", allowed, err)
+	}
 	if allowed, err := repo.HasLineCapability(ctx, grantee, gateway.ID, lineB.ID, CapabilitySMS); err != nil || !allowed {
 		t.Fatalf("granted line access = (%v, %v), want (true, nil)", allowed, err)
 	}
@@ -71,13 +67,6 @@ func TestPostgresLineScopedGrantIsolation(t *testing.T) {
 
 func TestPostgresLineInventoryAndCapabilityLifecycle(t *testing.T) {
 	repo, pool, _ := integrationRepository(t)
-	migration, err := os.ReadFile(filepath.Join("..", "..", "migrations", "0003_device_lines.up.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(context.Background(), string(migration)); err != nil {
-		t.Fatalf("apply line migration: %v", err)
-	}
 
 	ctx := context.Background()
 	owner := createTestAccount(t, pool)

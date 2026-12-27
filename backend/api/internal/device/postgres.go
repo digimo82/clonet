@@ -411,7 +411,7 @@ func (r *PostgresRepository) HasCapability(ctx context.Context, accountID, devic
 			JOIN accounts grantee ON grantee.id = g.grantee_account_id AND grantee.status = 'active'
 			JOIN accounts owner ON owner.id = g.owner_account_id AND owner.status = 'active'
 			WHERE g.grantee_account_id::text = $1 AND g.device_id::text = $2
-			  AND g.capability = $3 AND g.revoked_at IS NULL AND d.revoked_at IS NULL
+			  AND g.capability = $3 AND g.line_id IS NULL AND g.revoked_at IS NULL AND d.revoked_at IS NULL
 		)`,
 		strings.TrimSpace(accountID), strings.TrimSpace(deviceID), string(capability)).Scan(&allowed)
 	if err != nil {
