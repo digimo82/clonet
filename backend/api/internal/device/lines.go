@@ -29,15 +29,15 @@ const (
 func (s LineStatus) Valid() bool { return s == LineStatusActive || s == LineStatusDisabled }
 
 type Line struct {
-	ID             string     \`json:"id"\`
-	DeviceID       string     \`json:"device_id"\`
-	OwnerAccountID string     \`json:"owner_account_id"\`
-	Label          string     \`json:"label"\`
-	Kind           LineKind   \`json:"kind"\`
-	Status         LineStatus \`json:"status"\`
-	CreatedAt      time.Time  \`json:"created_at"\`
-	UpdatedAt      time.Time  \`json:"updated_at"\`
-	DisabledAt     *time.Time \`json:"disabled_at,omitempty"\`
+	ID             string     `json:"id"`
+	DeviceID       string     `json:"device_id"`
+	OwnerAccountID string     `json:"owner_account_id"`
+	Label          string     `json:"label"`
+	Kind           LineKind   `json:"kind"`
+	Status         LineStatus `json:"status"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	DisabledAt     *time.Time `json:"disabled_at,omitempty"`
 }
 
 var ErrLineNotFound = errors.New("line not found")
@@ -48,11 +48,11 @@ func (r *PostgresRepository) CreateLine(ctx context.Context, ownerID, deviceID, 
 		return Line{}, ErrInvalidInput
 	}
 	line, err := scanLine(r.pool.QueryRow(ctx,
-		\`INSERT INTO device_lines (owner_account_id, device_id, label, kind)
+		`INSERT INTO device_lines (owner_account_id, device_id, label, kind)
          SELECT d.account_id, d.id, $3, $4
          FROM devices d
          WHERE d.account_id::text = $1 AND d.id::text = $2 AND d.revoked_at IS NULL
-         RETURNING id::text, device_id::text, owner_account_id::text, label, kind, status, created_at, updated_at, disabled_at\`,
+         RETURNING id::text, device_id::text, owner_account_id::text, label, kind, status, created_at, updated_at, disabled_at`,
 		ownerID, deviceID, label, string(kind)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Line{}, ErrNotFound
@@ -66,9 +66,9 @@ func (r *PostgresRepository) CreateLine(ctx context.Context, ownerID, deviceID, 
 func (r *PostgresRepository) ListLines(ctx context.Context, ownerID, deviceID string) ([]Line, error) {
 	ownerID, deviceID = strings.TrimSpace(ownerID), strings.TrimSpace(deviceID)
 	rows, err := r.pool.Query(ctx,
-		\`SELECT id::text, device_id::text, owner_account_id::text, label, kind, status, created_at, updated_at, disabled_at
+		`SELECT id::text, device_id::text, owner_account_id::text, label, kind, status, created_at, updated_at, disabled_at
          FROM device_lines WHERE owner_account_id::text = $1 AND device_id::text = $2
-         ORDER BY created_at, id\`, ownerID, deviceID)
+         ORDER BY created_at, id`, ownerID, deviceID)
 	if err != nil {
 		return nil, fmt.Errorf("list lines: %w", err)
 	}
@@ -93,11 +93,11 @@ func (r *PostgresRepository) SetLineStatus(ctx context.Context, ownerID, deviceI
 		return Line{}, ErrInvalidInput
 	}
 	line, err := scanLine(r.pool.QueryRow(ctx,
-		\`UPDATE device_lines
+		`UPDATE device_lines
          SET status = $4, disabled_at = CASE WHEN $4 = 'disabled' THEN COALESCE(disabled_at, now()) ELSE NULL END,
              updated_at = now()
          WHERE owner_account_id::text = $1 AND device_id::text = $2 AND id::text = $3
-         RETURNING id::text, device_id::text, owner_account_id::text, label, kind, status, created_at, updated_at, disabled_at\`,
+         RETURNING id::text, device_id::text, owner_account_id::text, label, kind, status, created_at, updated_at, disabled_at`,
 		ownerID, deviceID, lineID, string(status)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Line{}, ErrLineNotFound
@@ -128,7 +128,7 @@ func (r *PostgresRepository) HasLineCapability(ctx context.Context, accountID, d
 	}
 	var allowed bool
 	err := r.pool.QueryRow(ctx,
-		\`SELECT EXISTS (
+		`SELECT EXISTS (
             SELECT 1 FROM device_lines l
             JOIN devices d ON d.id = l.device_id AND d.account_id = l.owner_account_id
             JOIN accounts grantee ON grantee.id = $1 AND grantee.status = 'active'
@@ -145,7 +145,7 @@ func (r *PostgresRepository) HasLineCapability(ctx context.Context, accountID, d
                       AND g.grantee_account_id = grantee.id AND g.capability = $4
                       AND g.line_id = l.id AND g.revoked_at IS NULL)
               )
-        )\`,
+        )`,
 		strings.TrimSpace(accountID), strings.TrimSpace(deviceID), strings.TrimSpace(lineID), string(capability)).Scan(&allowed)
 	if err != nil {
 		return false, fmt.Errorf("authorize line capability: %w", err)
