@@ -158,6 +158,19 @@ func TestPostgresPresenceSessionFencingAndCapabilityReport(t *testing.T) {
 	if err := repo.UpdateCapabilities(ctx, gateway.ID, secondSession, report); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := pool.Exec(ctx, "UPDATE devices SET presence_expires_at = now() - interval '1 second' WHERE id::text = $1", gateway.ID); err != nil {
+		t.Fatal(err)
+	}
+	expired, err := repo.Get(ctx, owner, gateway.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if expired.PresenceState != PresenceOffline {
+		t.Fatalf("expired presence state = %s, want offline", expired.PresenceState)
+	}
+	if err := repo.TouchPresence(ctx, gateway.ID, secondSession); !errors.Is(err, ErrPresenceSessionLost) {
+		t.Fatalf("expired session heartbeat error = %v, want ErrPresenceSessionLost", err)
+	}
 	if err := repo.MarkOffline(ctx, gateway.ID, secondSession); err != nil {
 		t.Fatal(err)
 	}

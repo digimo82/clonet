@@ -20,4 +20,4 @@ ALTER TABLE devices
         AND jsonb_typeof(reported_capabilities->'data') = 'boolean'
         AND (reported_capabilities - 'sms' - 'voice' - 'data') = '{}'::jsonb
     );
-CREATE INDEX devices_presence_state_idx ON devices (presence_state, last_seen_at DESC);
+CREATE INDEX devices_presence_state_idx ON devices (presence_state, presence_expires_at);
