@@ -5,6 +5,10 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
+- Add PostgreSQL SIM/eSIM line inventory with opaque UUIDs, gateway ownership constraints, active/disabled lifecycle and owner-scoped repository operations.
+- Add line-level capability evaluation that combines gateway-wide grants with line state and fails closed for disabled lines.
+- Add PostgreSQL integration coverage for line creation, listing, cross-owner isolation, capability checks and disable behavior.
+- Add migration 0003 for line inventory and optional line-scoped grant relation.
 - Add an explicit PostgreSQL migration CLI with ordered up-migrations, transactional application, advisory locking and an idempotent migration ledger.
 - Add PostgreSQL integration coverage for migration ordering and repeat-run idempotency.
 - Add PostgreSQL-backed, owner-authorized gateway sharing grants with independent SMS, voice and data capabilities, listing and revocation.
@@ -26,6 +30,7 @@ All notable project changes are documented here. This project is in its foundati
 
 ### Notes
 - PostgreSQL schema migrations are applied explicitly with `go run ./cmd/migrate`; API startup does not run SQL migrations.
-- Enrollment/device and sharing HTTP routes are wired; basic HTTP tests cover owner grant creation, listing, revocation and authentication. Broader endpoint security tests, request rate limiting and abuse monitoring remain outstanding.
-- Capability grants are persisted, owner-managed and covered by PostgreSQL isolation/revocation tests plus HTTP route tests. Companion-operation enforcement, rate limiting/abuse monitoring and authenticated WebSocket presence remain outstanding.
+- Line inventory persistence and authorization are implemented; owner-facing line HTTP routes and line-scoped grant management remain outstanding.
+- Enrollment/device and gateway-sharing routes are wired; broader endpoint security tests, request rate limiting and abuse monitoring remain outstanding.
+- Gateway grants remain usable across active lines; line-specific grants are supported by the new schema relation but not yet exposed through the API.
 - SMS, voice, data tunnelling and eSIM provisioning are not implemented.

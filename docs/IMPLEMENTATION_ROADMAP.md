@@ -10,21 +10,18 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [ ] Review and merge foundation PR.
 - [x] Architecture decision records for enrollment and identity/persistence.
 
-## Phase 1 — Identity, durable devices and presence
-- [x] Testable device enrollment domain core (in-memory development implementation).
-- [x] Select OIDC Authorization Code + PKCE; Keycloak is the self-hosted reference provider.
-- [x] Decide open registration with automatic first-login account provisioning; invitations are not required.
-- [x] Define PostgreSQL schema for accounts, external identity links, devices and enrollment records.
-- [x] Implement PostgreSQL device repository: hashed enrollment tokens and credentials, transactional single-use enrollment, authentication, rotation, owner-scoped lookup and revocation.
-- [x] Add PostgreSQL integration tests for replay, expiry, concurrent enrollment, credential rotation, cross-account denial and capability-grant isolation/revocation.
-- [x] Run PostgreSQL integration tests in CI using a disposable PostgreSQL service.
-- [x] Add an explicit, idempotent migration CLI with a migration ledger and PostgreSQL advisory lock; keep migration execution out of API startup.
-- [x] Wire the PostgreSQL device repository into authenticated owner enrollment and device-management HTTP routes.
-- [x] Implement owner-authorized gateway sharing grants with one explicit capability per grant (SMS, voice or data) and owner-controlled revocation at the persistence/API layer.
+## Phase 1 — Identity, durable devices, line inventory and presence
+- [x] OIDC identity, PostgreSQL accounts, durable gateway enrollment and revocation.
+- [x] Explicit idempotent migration CLI with ledger and advisory lock.
+- [x] Owner-authorized gateway sharing grants for independent SMS, voice and data capabilities.
+- [x] PostgreSQL SIM/eSIM line inventory with opaque internal UUIDs, owner/gateway isolation, active/disabled lifecycle and audit timestamps.
+- [x] Database-enforced line-to-gateway ownership relation; line metadata deliberately excludes IMSI/ICCID and subscriber secrets.
+- [x] Line capability authorization recognizes active gateway-wide grants and rejects disabled lines.
+- [ ] Add owner-facing HTTP routes for line inventory and line-scoped grant creation/list/revocation.
+- [ ] Add line-scoped grant management and enforce it in each companion command path.
 - [ ] Add registration/login rate limits and abuse monitoring before public launch.
-- [x] Add separate device-credential middleware for gateway heartbeat; remaining device routes stay owner/OIDC-scoped.
-- [ ] Add authenticated outbound WebSocket presence and capability reporting (HTTP heartbeat is implemented as an interim health endpoint).
-**Exit gates:** no cross-account access; concurrent enrollment has one winner; revoked credentials fail immediately; migrations and backups are tested; no secrets or message bodies in logs.
+- [ ] Add authenticated outbound WebSocket presence and capability reporting (HTTP heartbeat remains interim).
+**Exit gates:** no cross-account or cross-gateway access; disabled/revoked lines fail closed; migrations/backups are tested; no subscriber identifiers or secrets in logs.
 
 ## Phase 2 — SMS vertical slice
 Select and document Android/device/carrier matrix; validate platform roles and permissions; inbound/outbound SMS prototype; event IDs, idempotency, bounded retries and delivery states; privacy-safe delivery to authorized companion.
