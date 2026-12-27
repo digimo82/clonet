@@ -36,9 +36,9 @@ type testDeviceRepository struct {
 	token      string
 	credential string
 	revoked    bool
-	presenceState          device.PresenceState
-	presenceSession        string
-	reportedCapabilities  device.CapabilityReport
+	presenceState        device.PresenceState
+	presenceSession      string
+	reportedCapabilities device.CapabilityReport
 }
 
 func (r *testDeviceRepository) IssueEnrollment(_ context.Context, accountID string, ttl time.Duration) (string, time.Time, error) {
