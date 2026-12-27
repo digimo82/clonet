@@ -42,7 +42,8 @@ The PostgreSQL line inventory binds each line to the same owner and gateway thro
 - `POST /v1/devices/enrollments` — OIDC-authenticated owner issues a short-lived single-use enrollment token.
 - `POST /v1/device-enrollments/consume` — gateway consumes token and receives credential once.
 - `GET /v1/devices`, `GET /v1/devices/{deviceID}`, `DELETE /v1/devices/{deviceID}` — account-scoped gateway management.
-- `POST /v1/device/heartbeat` — device-bearer-authenticated heartbeat fallback.\n- `GET /v1/device/ws` — device-bearer-authenticated persistent WebSocket for heartbeat and capability availability reports.
+- `POST /v1/device/heartbeat` — device-bearer-authenticated heartbeat fallback.
+- `GET /v1/device/ws` — device-bearer-authenticated persistent WebSocket for heartbeat and capability availability reports.
 - `POST/GET /v1/devices/{deviceID}/grants`, `DELETE /v1/device-grants/{grantID}` — owner-managed gateway and line-scoped capability grant revocation.
 - `POST/GET /v1/devices/{deviceID}/lines`, `PATCH /v1/devices/{deviceID}/lines/{lineID}` — owner-managed line inventory and active/disabled lifecycle.
 - `POST/GET /v1/devices/{deviceID}/lines/{lineID}/grants` — create and list capability grants scoped to one line.

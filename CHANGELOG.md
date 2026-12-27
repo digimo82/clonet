@@ -5,7 +5,10 @@ All notable project changes are documented here. This project is in its foundati
 ## [Unreleased]
 
 ### Added
-- Add authenticated device-bearer WebSocket presence channel with heartbeat and capability availability reporting.\n- Persist gateway online/offline state and capability snapshots; fence stale sessions so an old disconnect cannot mark a newer connection offline.\n- Add migration 0004 for gateway presence and validated capability report state.\n- Add OIDC-protected owner routes to create, list and activate/disable SIM/eSIM line inventory.
+- Add authenticated device-bearer WebSocket presence channel with heartbeat and capability availability reporting.
+- Persist gateway online/offline state and capability snapshots; fence stale sessions so an old disconnect cannot mark a newer connection offline.
+- Add migration 0004 for gateway presence and validated capability report state.
+- Add OIDC-protected owner routes to create, list and activate/disable SIM/eSIM line inventory.
 - Add owner-authenticated creation and listing of line-scoped capability grants; keep line grants separate from gateway-wide authorization.
 - Add PostgreSQL SIM/eSIM line inventory with opaque UUIDs, gateway ownership constraints, active/disabled lifecycle and owner-scoped repository operations.
 - Add line-level capability evaluation that combines gateway-wide grants with line state and fails closed for disabled lines.
@@ -32,7 +35,8 @@ All notable project changes are documented here. This project is in its foundati
 
 ### Notes
 - PostgreSQL schema migrations are applied explicitly with `go run ./cmd/migrate`; API startup does not run SQL migrations.
-- Gateway WebSocket presence and capability reporting are implemented; reported availability is informational and does not grant access.\n- Line inventory and owner-facing routes are implemented. Line-scoped grant creation/listing is implemented; revocation is available through the owner-scoped grant endpoint. Companion command-path enforcement remains outstanding.
+- Gateway WebSocket presence and capability reporting are implemented; reported availability is informational and does not grant access.
+- Line inventory and owner-facing routes are implemented. Line-scoped grant creation/listing is implemented; revocation is available through the owner-scoped grant endpoint. Companion command-path enforcement remains outstanding.
 - Enrollment/device and gateway-sharing routes are wired; broader endpoint security tests, request rate limiting and abuse monitoring remain outstanding.
 - Gateway-wide grants can authorize active lines; line-scoped grants authorize only the selected active line. A line-scoped grant does not grant gateway-wide access.
 - SMS, voice, data tunnelling and eSIM provisioning are not implemented.
