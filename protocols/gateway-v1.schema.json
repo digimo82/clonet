@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clonet.net/protocols/gateway-v1.schema.json",
+  "title": "CLONET Gateway Protocol v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/heartbeat"
+    },
+    {
+      "$ref": "#/$defs/capabilityReport"
+    }
+  ],
+  "$defs": {
+    "heartbeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "const": "heartbeat"
+        }
+      }
+    },
+    "capabilityReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "capabilities"],
+      "properties": {
+        "type": {
+          "const": "capabilities"
+        },
+        "capabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sms": {
+              "type": "boolean",
+              "default": false
+            },
+            "voice": {
+              "type": "boolean",
+              "default": false
+            },
+            "data": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        }
+      }
+    }
+  }
+}
