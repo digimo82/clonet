@@ -42,4 +42,4 @@ Documented threat model, dependency/secret scanning, access-control tests, backu
 
 ## Gateway presence and capability reports
 
-Gateway WebSocket connections require the device bearer credential. Each connection receives a server-generated session identifier; updates and disconnects are conditional on that identifier so an obsolete connection cannot overwrite a newer session. Capability reports are validated availability telemetry only and never create, broaden or replace owner-authorized sharing grants. Revoking a gateway or rotating its credential clears the active presence session.
+Gateway WebSocket connections require the device bearer credential. Each connection receives a server-generated session identifier and a 90-second renewable lease; updates and disconnects are conditional on that identifier so an obsolete connection cannot overwrite a newer session. Expired leases are treated as offline even if the process crashed before cleanup. Capability reports are validated availability telemetry only and never create, broaden or replace owner-authorized sharing grants. Revoking a gateway or rotating its credential clears the active presence session.
