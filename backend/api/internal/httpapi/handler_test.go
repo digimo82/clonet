@@ -128,7 +128,6 @@ func (r *testDeviceRepository) RevokeGrant(_ context.Context, ownerID, grantID s
 	return device.ErrGrantNotFound
 }
 
-
 func (r *testDeviceRepository) CreateLine(_ context.Context, ownerID, deviceID, label string, kind device.LineKind) (device.Line, error) {
 	if ownerID != r.owner || deviceID != r.item.ID {
 		return device.Line{}, device.ErrNotFound
@@ -268,11 +267,10 @@ func TestOwnerCanCreateListAndRevokeCapabilityGrant(t *testing.T) {
 	}
 }
 
-
 func TestOwnerCanManageLineInventory(t *testing.T) {
 	repo := &testDeviceRepository{
 		owner: "account-123",
-		item: device.Device{ID: "gateway-1", AccountID: "account-123", Name: "Gateway"},
+		item:  device.Device{ID: "gateway-1", AccountID: "account-123", Name: "Gateway"},
 	}
 	handler := NewHandlerWithServices(slog.New(slog.NewTextHandler(io.Discard, nil)), testVerifier{}, testAccounts{}, repo)
 
