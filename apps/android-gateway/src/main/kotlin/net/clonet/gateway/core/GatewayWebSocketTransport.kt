@@ -13,12 +13,10 @@ import java.util.concurrent.TimeUnit
  */
 class GatewayWebSocketTransport(
     private val config: GatewayConnectionConfig,
-    private val listener: Listener,
+    private val listener: GatewayManagedTransport.Listener,
     private val protocol: GatewayProtocol = GatewayProtocol(),
     private val client: OkHttpClient = defaultClient(),
 ) : GatewayManagedTransport {
-    interface Listener : GatewayManagedTransport.Listener
-
     @Volatile private var webSocket: WebSocket? = null
 
     @Synchronized
