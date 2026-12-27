@@ -4,7 +4,7 @@ import "testing"
 
 func cleanAuthEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"CLONET_DATABASE_URL", "CLONET_OIDC_ISSUER", "CLONET_OIDC_AUDIENCE"} {
+	for _, key := range []string{"CLONET_DATABASE_URL", "CLONET_OIDC_ISSUER", "CLONET_OIDC_AUDIENCE", "CLONET_ALLOWED_ORIGINS"} {
 		t.Setenv(key, "")
 	}
 }
@@ -49,5 +49,28 @@ func TestDevelopmentCanRunWithoutExternalServices(t *testing.T) {
 	t.Setenv("CLONET_ENV", "development")
 	if _, err := Load(); err != nil {
 		t.Fatalf("Load() error = %v", err)
+	}
+}
+
+func TestAllowedOriginsAreValidatedAndDeduplicated(t *testing.T) {
+	cleanAuthEnv(t)
+	t.Setenv("CLONET_ENV", "development")
+	t.Setenv("CLONET_ALLOWED_ORIGINS", "https://console.example, http://localhost:5173,https://console.example")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.AllowedOrigins) != 2 {
+		t.Fatalf("origins = %#v, want 2", cfg.AllowedOrigins)
+	}
+}
+
+func TestAllowedOriginsRejectUnsafeAndNonOriginURLs(t *testing.T) {
+	for _, value := range []string{"http://console.example", "https://user:pass@example.com", "https://example.com/path", "*"} {
+		t.Run(value, func(t *testing.T) {
+			if _, err := parseAllowedOrigins(value, "production"); err == nil {
+				t.Fatalf("expected %q to be rejected", value)
+			}
+		})
 	}
 }

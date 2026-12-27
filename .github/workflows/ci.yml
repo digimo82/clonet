@@ -20,6 +20,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check dashboard JavaScript syntax
+        run: |
+          node --check apps/admin-dashboard/config.js
+          node --check apps/admin-dashboard/app.js
       - name: Check required documentation
         shell: bash
         run: |

@@ -26,13 +26,12 @@ Voice/VoLTE, data tunnelling, eSIM provisioning and multi-modem hardware are sub
 | `apps/android-gateway/` | Android gateway agent |
 | `apps/android-companion/` | Android companion |
 | `apps/ios-companion/` | iOS companion |
-| `apps/admin-dashboard/` | Operations UI |
+| `apps/admin-dashboard/` | Owner web console |
 | `backend/` | Cloud API and domain modules |
 | `hardware/` | Linux gateway, modem drivers and reference designs |
 | `protocols/` | Versioned device/service contracts |
 | `infrastructure/` | Deployment definitions |
 | `docs/` | Product, architecture, security and roadmap |
-| `tests/` | Contract, integration, security and performance tests |
 
 ## Documentation
 - [Product specification](docs/PRODUCT_SPEC.md)
@@ -40,6 +39,7 @@ Voice/VoLTE, data tunnelling, eSIM provisioning and multi-modem hardware are sub
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 - [Security baseline](docs/SECURITY.md)
 - [Changelog](CHANGELOG.md)
+- [Owner Console setup](apps/admin-dashboard/README.md)
 
 ## Engineering principles
 1. Never claim universal carrier, device, VoLTE, SMS or eSIM support.

@@ -52,6 +52,7 @@ func main() {
 		handler = httpapi.NewHandler(logger)
 		logger.Warn("user authentication disabled; configure PostgreSQL and OIDC before enabling account routes")
 	}
+	handler = httpapi.WithCORS(handler, cfg.AllowedOrigins)
 	if pool != nil {
 		defer pool.Close()
 	}

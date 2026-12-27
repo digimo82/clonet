@@ -32,6 +32,9 @@ Dates are estimates; exit criteria matter more than calendar promises.
 - [x] Add an Android setup Activity that consumes owner-issued one-time enrollment tokens over HTTPS and bootstraps the Gateway service.
 - [x] Add Android 13+ notification permission onboarding before service start.
 - [ ] Add real Android capability probes with explicit permission and OS-version handling.
+- [x] Add initial owner console for authenticated Gateway enrollment, device listing/revocation, line inventory and gateway-wide sharing grants.
+- [x] Add exact-origin, credential-free CORS support for the owner console browser client.
+- [ ] Add recipient search/invitation and explicit grant-revocation UI.
 **Exit gates:** no cross-account or cross-gateway access; disabled/revoked lines fail closed; stale WebSocket sessions cannot override current presence; capability reports are informational only; migrations/backups are tested; no subscriber identifiers or secrets in logs.
 
 ## Phase 2 — SMS vertical slice
